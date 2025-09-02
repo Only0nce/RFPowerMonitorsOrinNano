@@ -1,0 +1,332 @@
+#ifndef MAINWINDOW_H
+#define MAINWINDOW_H
+#define XMLFILECONFIG "/etc/RFPowerMonitor/RFPowerMonitor.xml"
+
+#define SWVERSION "22082025 V1.2"
+#define HWVERSION "iVeweNano V2 2025"
+#include <QObject>
+#include <QtCore>
+#include <QDebug>
+#include <QSettings>
+#include <QDir>
+#include <QXmlStreamReader>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QFont>
+#include <QDateTime>
+#include <QTimer>
+#include "newGPIOClass.h"
+#include "ChatServer.h"
+#include "SocketClient.h"
+#include "networkmng.h"
+#include "Database.h"
+#include "SnmpWalker.h"
+
+#define GPIO00	131     //"479"		//GPIO33_PZ.01		tegra234-gpio = (23*8)+1 = 185
+#define GPIO01	105     //"453"		//GPIO33_PQ.05		tegra234-gpio = (15*8)+5 = 125
+#define GPIO02	98     //"446"		//GPIO33_PP.06		tegra234-gpio = (14*8)+6 = 118
+#define GPIO03	12    //"328"		//GPIO33_PCC.00		tegra234-gpio-aon = (02*8)+0 = 16
+#define GPIO04	13    //"329"		//GPIO33_PCC.01		tegra234-gpio-aon = (02*8)+1 = 17
+#define GPIO05 	14    //"330"		//GPIO33_PCC.02		tegra234-gpio-aon = (02*8)+2 = 18
+#define GPIO06	15    //"331"		//GPIO33_PCC.03		tegra234-gpio-aon = (02*8)+3 = 19
+#define GPIO07  41     //"389"		//GPIO33_PG.06		tegra234-gpio = (06*8)+6 = 54
+#define GPIO08  102     //"450"		//GPIO33_PQ.02		tegra234-gpio = (15*8)+2 = 122 // NV_THERM_FAN_TACH0
+#define GPIO09	144    //"492"		//GPIO33_PAC.06		tegra234-gpio = (24*8)+6 = 198
+#define GPIO10	25   //"341"		//GPIO33_PEE.02		tegra234-gpio-aon = (04*8)+2 = 34
+#define GPIO11	106     //"454"		//GPIO33_PQ.06		tegra234-gpio = (15*8)+6 = 126
+#define GPIO12	85     //"433"		//GPIO33_PN.01		tegra234-gpio = (13*8)+1 = 105
+#define GPIO13  43     //"391"		//GPIO33_PH.00		tegra234-gpio = (07*8)+0 = 56
+#define GPIO14	117     //"465"		//GPIO33_PX.03		tegra234-gpio = (21*8)+3 = 171
+
+
+#define DISPLAYOFFPIN "gpiochip0",GPIO14
+#define WIFI "gpiochip0",GPIO02
+#define WIFI_WAKE "gpiochip1",GPIO03
+#define WIFI_DIS "gpiochip1",GPIO05
+#define WIFI_ACT "gpiochip1",GPIO06
+class MainWindow : public QObject
+{
+    Q_OBJECT
+public:
+    explicit MainWindow(QObject *parent = nullptr);
+    ~MainWindow();
+    struct OidCommand
+    {
+        int id=0;
+        QString name="";
+        QString freq="";
+        QString rssi="";
+        int visible=0;
+    };
+    QList<OidCommand> oidList;
+
+
+signals:
+    void snmpget(const QString &ipAddress, const QString &community, const QString &oidStr, int timeoutMs);
+    void socketClientsendMessage(QString);
+    void cppCommand(QVariant jsonMsg);
+    void sentToserial(QString qmlJson,QString ttyTHSx);
+    void insertOidCommand(int id, QString name, QString freq, QString rssi);
+    void updateOidCommand(int id, QString name, QString freq, QString rssi);
+    void deleteOidCommandById(int id);
+
+    void updateRoleSignal(int id, const QString &rolename, const QList<int> &txIDs, int rs232Id1, int rs232Id2);
+    void insertRoleSignal(int id, const QString &rolename, const QList<int> &txIDs, int rs232Id1, int rs232Id2);
+    void deleteRoleSignal(int id);
+    void insertTransmitterSignal(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid);
+    void updateTransmitterSignal(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid);
+    void deleteTransmitterSignal(int txIndex);
+    void insertSystemSettingsSignal(int ntp, const QString &ntpServer, const QString &timeLocation);
+    void updateSystemSettingsSignal(int id, int ntp, const QString &ntpServer, const QString &timeLocation);
+    void deleteSystemSettingsSignal(int id);
+    void insertSerialRadioSignal(int ttyTHS1, int ttyTHS2);
+    void updateSerialRadioSignal(int id, int ttyTHS1, int ttyTHS2);
+    void deleteSerialRadioSignal(int id);
+    void insertNetworkSignal(const QString &interfaceName, const QString &dhcpmethod, const QString &ipaddress, const QString &subnet, const QString &gateway, const QString &pridns, const QString &secdns);
+    void updateNetworkSignal(int id, const QString &interfaceName, const QString &dhcpmethod, const QString &ipaddress, const QString &subnet, const QString &gateway, const QString &pridns, const QString &secdns);
+    void deleteNetworkSignal(int id);
+    void insertRoleSelectionSignal(int roleId);
+    void updateRoleSelectionSignal(int roleId);
+    void deleteRoleSelectionSignal();
+    void insertNetworkSelectionSignal(int select,QString name);
+    void updateNetworkSelectionSignal(int select,QString name);
+    void deleteNetworkSelectionSignal();
+
+private:
+    SnmpWalker *walker;
+    NetWorkMng *systemAndNetwork;
+    ChatServer *chatServer;
+    Database *myDatabase;
+    newGPIOClass *BacklightDisplay;
+    newGPIOClass *WifiPin,*Wifiwake,*Wifidis,*Wifiact;
+    // GPIOClass *BacklightDisplay;
+
+    QString ssidNameHotspot="";
+    bool PTT = false;
+    bool state_online = false;
+    bool state_offline = false;
+    QString lineToken = "/etc/lineToken";
+
+    QString currentSsidName;
+    void readXMLConfigFile();
+    void writeXMLConfigFile();
+    void sendOidListCommand(int id);
+    void sendAllTransmitterToQml(int id);
+    void sendAllTransmitterInfoToQml(int id);
+    void sendLineNotify(QString message);
+    void sendAllRoleToQml(int id);
+    void offDisplay();
+    void onDisplay();
+
+    bool foundfileupdate = false;
+    int updateStatus = 0;
+
+    QStringList findFile();
+    void scanFileUpdate();
+
+
+    struct phyNetwork
+    {
+        QString dhcpmethod;
+        QString ipaddress;
+        QString subnet;
+        QString gateway;
+        QString pridns;
+        QString secdns;
+        QString macAddress;
+    };
+
+    struct transmitter
+    {
+        int txIndex = 0;
+        double fwdPowerWatt = 0;
+        double fwdPowerDB = 0;
+        double maxFwdPowerWatt = 0;
+        double maxFwdPowerDB = 0;
+        double rwdPowerWatt = 0;
+        double rwdPowerDB = 0;
+        double maxRwdPowerWatt = 0;
+        double maxRwdPowerDB = 0;
+        double vswr = 1;
+        bool connectionStatus = false;
+        QDateTime lastMessage;
+        int timeout = 5;
+        QString stationName = "";
+        int frequency = 0;
+        int databaseId = 0;
+        int webIndex = 0;
+        bool visible = true;
+        bool insertDataLogger = false;
+        bool insertLineSeries = false;
+        QString ipAddress = "";
+        double log_fwdPowerWatt = 0;
+        double log_fwdPowerDB = 0;
+        double log_rwdPowerWatt = 0;
+        double log_rwdPowerDB = 0;
+        double rwdVoltage = 0;
+        double fwdVoltage = 0;
+        double log_vswr = 0;
+        int log_eventDuration = 0;
+        QString log_dateStart = "";
+        QString log_timeStart = "";
+        double calLowVoltage = 0;
+        double calHighVoltage = 0;
+        double calLowPower = 0;
+        double calHighPower = 0;
+        double calRwdOffset = 0;
+        QDateTime startLog = QDateTime::currentDateTime();
+        QDateTime startConnect = QDateTime::currentDateTime();
+        QDateTime endLog = QDateTime::currentDateTime();
+        SocketClient *socketClient;
+        double vswr_max = 2;
+        bool vswr_failed = false;
+
+        bool last_state = NULL;
+        bool current_state = false;
+        bool changed = false;
+
+        void change_state(bool new_state){
+            if(new_state != current_state){
+                changed = true;
+                last_state = current_state;
+                current_state = new_state;
+            }
+            else{
+                // changed = false;
+            }
+        }
+
+        QString receive_ipaddress = "";
+        int oid = 0;
+        int receive_enable = 0;
+        int count_receive = 0;
+        QStringList cmd_get_snmp;
+        double alertRssi;
+        double warningRssi;
+        double alertVSWR;
+        double warningVSWR;
+        int rssiReceive;
+        double VSWRReceive;
+        int alertPowerWatt = 0;
+        int warningPowerWatt = 0;
+        int interval;
+    };
+
+    struct role
+    {
+        int id = 0;
+        QList<int> tx_list;
+        QString name;
+        int rs232Id1 = false;
+        int rs232Id2 = false;
+        int visible = true;
+        int currentActive = false;
+    };
+
+    double radio_temp_max = 55;
+    bool radio1_temp_failed = false;
+    bool radio2_temp_failed = false;
+
+    phyNetwork eth0,wlan0,Hotspot;
+
+    QList<transmitter *> all_transmitter_list;
+    QList<transmitter *> view_transmitter_list;
+
+    QList<role *> role_list;
+    QList<int> tx_list;
+
+    int SerialRadio_ttyTHS1_ID = -1;
+    int SerialRadio_ttyTHS2_ID = -1;
+
+    int currentRoleSelected = -1;
+    int currentNetworkSelected = 2;
+
+    QTimer *testDataLoggerTimer;
+    QTimer *getCurrentDateTime;
+
+    bool ntp = false;
+    QString timeLocation = "";
+    QString ntpServer = "";
+    QString SwVersion = SWVERSION;
+    QString HwVersion = HWVERSION;
+    bool displayOn = true;
+
+    //set hwclock
+    void setHwclockFromSystem();
+    void setSystemFromHwclock();
+
+    //QTimer
+    QTimer *setTimeHWClock;
+    QTimer *getIndexTimer;
+    QTimer *turnOffWifi;
+    QTimer *getSNMP;
+
+    struct deviceRcms
+    {
+        QList<QString> ip;
+        int all_device = 0;
+        int connect = 0;
+        uint8_t disconnect = 0;
+    };
+    deviceRcms dev;
+    QString pwdMonitor="";
+    int logout=0;
+
+public slots:
+    void connected(QString);
+    void wifiAddressSlot(phyNetwork);
+    void cppSubmitTextFiled(QString qmlCommand);
+    void timerProcess();
+    void sendtoqml(QString jsonData);
+    void indexScreenBlank(int);
+    void appendOidList(QList<OidCommand>);
+    void updateDataSlot(OidCommand,int);
+    void deleteOidCommand(OidCommand, int);
+    void connectedServer(QWebSocket *newClient);
+    void pwdMonitorSlot(QString);
+    void logoutTimeSignal(int);
+
+private slots:
+    void initNetwork();
+    void receiveLoop();
+    void turnOffWifiSlot();
+    void roleSlot(int id, const QString &rolename, const QList<int> &txIDs, int rs232Id1, int rs232Id2);
+    void transmitterSlot(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid);
+    void systemSettingsSlot(int ntp, const QString &ntpServer, const QString &timeLocation);
+    void serialRadioSlot(int ttyTHS1, int ttyTHS2);
+    void networkSlot(const QString &interfaceName, const QString &dhcpmethod, const QString &ipaddress, const QString &subnet, const QString &gateway, const QString &pridns, const QString &secdns);
+    void roleSelectionSlot(int);
+    void networkSelectionSlot(int,QString);
+
+    void onSnmpEntryFound(const QString &oid, const QString &value);
+    void onSnmpFinished();
+    void onSnmpError(const QString &error);
+    void setTimeHWClockSlot();
+    void getIndexTimerSlot();
+    void updateNetwork(quint8 DHCP, QString LocalAddress, QString Netmask, QString Gateway, QString DNS1, QString DNS2, QString phyNetworkName);
+    void updateNetworkInfo(qint8 dhcpmethod, QString ipaddress, QString subnet, QString gateway, QString pridns, QString secdns, QString ntpServer,QString macAddress, QString phyNetworkName);
+    void updateNewAddress();
+    void restartnetwork();
+    void setLocation(QString location);
+    void getTimezone();
+    void updateNTPServer(QString value);
+    void setcurrentDatetime(QString value);
+    void broadcastCurrentDateTime();
+
+    void getMonitorPage(QWebSocket *webSender);
+    void getNetworkPage(QWebSocket *webSender);
+    void getThruLan(QWebSocket *webSender);
+    void getRole(QWebSocket *webSender);
+    void getSystemPage(QWebSocket *webSender);
+
+    void socketClientClosed(int txIndex, QString ipaddress);
+    void TextMessageReceived(QString message,int txIndex, QString ipaddress);
+    void turnoffBackLight(bool val);
+
+    void updateFirmware();
+    void ApplyCal(quint8 radioID, QString message);
+
+};
+
+#endif // MAINWINDOW_H
