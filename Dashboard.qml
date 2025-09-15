@@ -264,12 +264,12 @@ Item {
                 _stationName : listTx.get(currentTransmitterIndex).stationName
                 _vswr : listTx.get(currentTransmitterIndex).vswr
                 _radioVisible: false
-                _warningRssi: listTx.get(currentTransmitterIndex).warningRssi
-                _alertRssi: listTx.get(currentTransmitterIndex).alertRssi
-                _warningVSWR: listTx.get(currentTransmitterIndex).warningVSWR
-                _alertVSWR: listTx.get(currentTransmitterIndex).alertVSWR
-                _warningPower: listTx.get(currentTransmitterIndex).warningWPower
-                _alertPower: listTx.get(currentTransmitterIndex).alertWPower
+                // _warningRssi: listTx.get(currentTransmitterIndex).warningRssi
+                // _alertRssi: listTx.get(currentTransmitterIndex).alertRssi
+                // _warningVSWR: listTx.get(currentTransmitterIndex).warningVSWR
+                // _alertVSWR: listTx.get(currentTransmitterIndex).alertVSWR
+                // _warningPower: listTx.get(currentTransmitterIndex).warningWPower
+                // _alertPower: listTx.get(currentTransmitterIndex).alertWPower
 
             }
 
@@ -386,7 +386,7 @@ Item {
         width:  (parent.width*0.7) - 5
         height: (parent.height*0.5)-15
         border.color: "#00000000"
-        color: "#00000000"
+        color: "#79262626"
         radius: 5
         Layout.fillHeight: true
         Layout.fillWidth: true
@@ -412,7 +412,7 @@ Item {
                     Rectangle {
                         width: 50; height: 22; radius: 4; color: "#ff5252"
                         anchors.top: parent.top; anchors.left: parent.left; anchors.margins: 6
-                        Text { anchors.centerIn: parent; text: "TX"; font.bold: true; font.pointSize: 12; color: "white" }
+                        Text { anchors.centerIn: parent; text: "TX"; font.bold: true; font.pointSize: 12; color: "white"; }
                     }
 
                     ChartView {
@@ -421,30 +421,15 @@ Item {
                         anchors.topMargin: 30
                         animationOptions: ChartView.NoAnimation
                         theme: ChartView.ChartThemeDark
-                        property bool openGL: true
-                        property bool openGLSupported: true
-                        onOpenGLChanged: {
-                            if (openGLSupported) {
-                                series("FWD").useOpenGL = openGL;
-                                series("RWD").useOpenGL = openGL;
-                                series("VSWR").useOpenGL = openGL;
-                            }
-                        }
-                        Component.onCompleted: {
-                            if (!series("FWD").useOpenGL) {
-                                openGLSupported = false
-                                openGL = false
-                            }
-                        }
-                        legend { visible: false; font.bold: true; font.pointSize: 10 }
-                        margins { bottom: 0; left: 0; right: 0; top: 0 }
+                        legend.visible: false
+                        margins { bottom: 25; left: 0; right: 0; top: 0 }   // กันพื้นที่ด้านล่างให้ legend custom
 
                         ValueAxis {
                             id: axisY1
                             min: minydata
                             max: maxydata
                             gridVisible: true
-                            gridLineColor:  "#1AAAAAAA"
+                            gridLineColor: "#1AAAAAAA"
                             labelsColor: "#FFFFFF"
                             labelFormat: labelformat
                             titleText: yLabel
@@ -454,51 +439,56 @@ Item {
                             min: 0
                             max: 2
                             gridVisible: true
-                            gridLineColor:  "#1A555555"
+                            gridLineColor: "#1A555555"
                             labelsColor: "#FFFFFF"
                             labelFormat: "%.1f"
                             titleText: "VSWR"
                         }
-
-                        function toMsecsSinceEpoch(date) { return date.getTime(); }
 
                         DateTimeAxis {
                             id: axisX
                             min: startDateTimeString
                             max: stopDateTimeString
                             gridVisible: true
-                            gridLineColor:  "#1AAAAAAA"
+                            gridLineColor: "#1AAAAAAA"
                             labelsColor: "#FFFFFF"
                             format: "hh:mm"
                             tickCount: 10
                             titleText: xLabel
                         }
 
-                        LineSeries {
-                            id: lineSeries1
-                            name: "FWD"
-                            color: "#00FF00"
-                            axisX: axisX
-                            axisY: axisY1
+                        LineSeries { id: lineSeries1; name: "Power";   color: "#00FF00"; axisX: axisX; axisY: axisY1 }
+                        LineSeries { id: lineSeries2; name: "Reflect"; color: "#FFFF00"; axisX: axisX; axisY: axisY1 }
+                        LineSeries { id: lineSeries3; name: "VSWR";    color: "#00FFFF"; axisX: axisX; axisY: axisY2 }
+                    }
+
+                    // === Legend custom เอง ===
+                    Row {
+                        anchors.bottom: chartView.bottom
+                        anchors.horizontalCenter: chartView.horizontalCenter
+                        spacing: 16
+
+                        Row {
+                            spacing: 4
+                            Rectangle { width: 24; height: 14; radius: 3; color: "#00FF00" }
+                            Text { text: "Power"; color: "white"; font.pixelSize: 12 }
                         }
-                        LineSeries {
-                            id: lineSeries2
-                            name: "RWD"
-                            color: "#FFFF00"
-                            axisX: axisX
-                            axisY: axisY1
+
+                        Row {
+                            spacing: 4
+                            Rectangle { width: 24; height: 14; radius: 3; color: "#FFFF00" }
+                            Text { text: "Reflect"; color: "white"; font.pixelSize: 12 }
                         }
-                        LineSeries {
-                            id: lineSeries3
-                            name: "VSWR"
-                            color: "#00FFFF"
-                            axisX: axisX
-                            axisY: axisY2
+
+                        Row {
+                            spacing: 4
+                            Rectangle { width: 24; height: 14; radius: 3; color: "#00FFFF" }
+                            Text { text: "VSWR"; color: "white"; font.pixelSize: 12 }
                         }
                     }
                 }
 
-                // ===== กราฟขวา: RX (RSSI/VSWR) =====
+                // ===== กราฟขวา: RX (RSSI) =====
                 Item {
                     Layout.fillHeight: true
                     Layout.fillWidth: true
@@ -507,7 +497,7 @@ Item {
                     Rectangle {
                         width: 50; height: 22; radius: 4; color: "#448aff"
                         anchors.top: parent.top; anchors.left: parent.left; anchors.margins: 6
-                        Text { anchors.centerIn: parent; text: "RX"; font.bold: true; font.pointSize: 12; color: "white" }
+                        Text { anchors.centerIn: parent; text: "RX"; font.bold: true; font.pointSize: 12; color: "white"; }
                     }
 
                     ChartView {
@@ -517,11 +507,9 @@ Item {
                         animationOptions: ChartView.NoAnimation
                         theme: ChartView.ChartThemeDark
 
-                        // --- ranges เริ่มต้น ---
                         property real rssiMin: -120
                         property real rssiMax: 0
 
-                        // --- OpenGL toggle ---
                         property bool openGL: true
                         property bool openGLSupported: true
                         onOpenGLChanged: {
@@ -533,8 +521,8 @@ Item {
                             if (!lineRSSI.useOpenGL) { openGLSupported = false; openGL = false }
                         }
 
-                        legend { visible: false; font.bold: true; font.pointSize: 10 }
-                        margins { bottom: 0; left: 0; right: 0; top: 0 }
+                        legend.visible: false
+                        margins { bottom: 25; left: 0; right: 0; top: 0 }   // กันพื้นที่ด้านล่างให้ label
 
                         DateTimeAxis {
                             id: axisRxX
@@ -565,13 +553,16 @@ Item {
                             axisX: axisRxX
                             axisY: axisY_RSSI
                         }
+                    }
 
-                        // // Methods feed ข้อมูล
-                        // function appendRssi(dateOrMs, rssiDbm) {
-                        //     var x = (typeof dateOrMs === "number") ? dateOrMs : dateOrMs.getTime()
-                        //     lineRSSI.append(x, rssiDbm)
-                        // }
-                        // function setRssiRange(minDbm, maxDbm) { rssiMin = minDbm; rssiMax = maxDbm }
+                    // === Legend custom ===
+                    Row {
+                        anchors.bottom: chartRxView.bottom
+                        anchors.horizontalCenter: chartRxView.horizontalCenter
+                        spacing: 8
+
+                        Rectangle { width: 24; height: 14; radius: 3; color: lineRSSI.color }
+                        Text { text: "RSSI"; color: "white"; font.pixelSize: 12 }
                     }
                 }
             }
@@ -594,6 +585,7 @@ Item {
             verticalAlignment: Text.AlignTop
             horizontalAlignment: Text.AlignHCenter
             anchors.horizontalCenter: parent.horizontalCenter
+            // font.family: uiFamily
         }
 
         MouseArea {

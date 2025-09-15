@@ -130,6 +130,7 @@ Item {
                         color: "#ffffff"
                         text: "Local Network Setup"
                         font.pixelSize: 24
+                        font.family: uiFamily
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         font.bold: true
@@ -166,6 +167,7 @@ Item {
                                 Label {
                                     color: "#ccffffff"
                                     text: "RELOAD ADDRESS"
+                                    font.family: uiFamily
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.top: parent.top
                                     font.pixelSize: 18
@@ -205,6 +207,7 @@ Item {
                                 width: 47
                                 height: 209
                                 text: qsTr("ETH0")
+                                font.family: uiFamily
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.left: parent.left
                                 anchors.top: parent.top
@@ -228,6 +231,7 @@ Item {
                                     font.pointSize: 14
                                     model: myNetworkModel
                                     currentIndex: myNetworkIndex
+                                    font.family: uiFamily
 
                                     function getNameInModel(i) {
                                         if (!myNetworkModel || i < 0 || i >= myNetworkModel.length) return ""
@@ -556,6 +560,7 @@ Item {
                                 Switch {
                                     id: eth0DHCP
                                     text: qsTr("DHCP")
+                                    font.family: uiFamily
                                     font.pointSize: 12
                                     enabled: eth0EditLocalAddressConf
                                     checked: eth0dhcpMethod
@@ -583,6 +588,7 @@ Item {
                                             anchors.verticalCenter: parent.verticalCenter
                                             anchors.top: parent.top
                                             font.pixelSize: 18
+                                            font.family: uiFamily
                                             horizontalAlignment: Text.AlignHCenter
                                             verticalAlignment: Text.AlignVCenter
                                             font.capitalization: Font.AllUppercase
@@ -647,6 +653,7 @@ Item {
                                         Label {
                                             color: eth0EditLocalAddressConf ? "#ccffffff" :"#55ffffff"
                                             text: qsTr("SAVE")
+                                            font.family: uiFamily
                                             anchors.verticalCenter: parent.verticalCenter
                                             anchors.top: parent.top
                                             font.pixelSize: 18
@@ -681,6 +688,7 @@ Item {
                                     Label {
                                         id: label
                                         text: qsTr("IP Address:")
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -688,6 +696,7 @@ Item {
                                     Label {
                                         id: label1
                                         text: qsTr("Subnet:")
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -695,6 +704,7 @@ Item {
                                     Label {
                                         id: label2
                                         text: qsTr("Gateway:")
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -702,6 +712,7 @@ Item {
                                     Label {
                                         id: label3
                                         text: qsTr("DNS:")
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -709,6 +720,7 @@ Item {
                                     Label {
                                         id: label5
                                         text: qsTr("MAC Address:")
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -722,6 +734,7 @@ Item {
                                     Label {
                                         id: dhcponIpaddress
                                         text: eth0CurrentIPAddress
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -729,6 +742,7 @@ Item {
                                     Label {
                                         id: dhcponSubnet
                                         text: eth0CurrentSubnet
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -736,6 +750,7 @@ Item {
                                     Label {
                                         id: dhcponGateway
                                         text: eth0CurrentGateway
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -743,6 +758,7 @@ Item {
                                     Label {
                                         id: dhcponDNS
                                         text: eth0CurrentPriDNS + " " + eth0CurrentSecDNS
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -750,6 +766,7 @@ Item {
                                     Label {
                                         id: dhcponMAC
                                         text: eth0MacAddress
+                                        font.family: uiFamily
                                         font.pixelSize: 18
                                         Layout.fillHeight: true
                                     }
@@ -779,6 +796,7 @@ Item {
                                                     id: eth0IPAddress0
                                                     value: eth0LocalIPAddress0
                                                     font.pixelSize: 17
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -796,6 +814,7 @@ Item {
                                                     id: eth0IPAddress1
                                                     value: eth0LocalIPAddress1
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -813,6 +832,7 @@ Item {
                                                     id: eth0IPAddress2
                                                     value: eth0LocalIPAddress2
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -830,6 +850,7 @@ Item {
                                                     id: eth0IPAddress3
                                                     value: eth0LocalIPAddress3
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -848,6 +869,7 @@ Item {
                                                 id: lableIPAddress
                                                 color: "#a5ffffff"
                                                 text: qsTr("IP Address")
+                                                font.family: uiFamily
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 5
                                                 horizontalAlignment: Text.AlignLeft
@@ -868,6 +890,7 @@ Item {
                                                 id: lableNetmask
                                                 color: "#a5ffffff"
                                                 text: qsTr("Subnet Mask")
+                                                font.family: uiFamily
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 5
                                                 lineHeight: 0.9
@@ -885,6 +908,7 @@ Item {
                                                     visible: false
                                                     value: eth0LocalSubnetmask
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -903,6 +927,7 @@ Item {
                                                     visible: true
                                                     value: eth0LocalSubnetmask0
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -920,6 +945,7 @@ Item {
                                                     visible: true
                                                     value: eth0LocalSubnetmask1
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -937,6 +963,7 @@ Item {
                                                     visible: true
                                                     value: eth0LocalSubnetmask2
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -954,6 +981,7 @@ Item {
                                                     visible: true
                                                     value: eth0LocalSubnetmask3
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -986,6 +1014,7 @@ Item {
                                             id: lableGateway
                                             color: "#a5ffffff"
                                             text: qsTr("Gateway")
+                                            font.family: uiFamily
                                             anchors.fill: parent
                                             anchors.leftMargin: 5
                                             lineHeight: 0.9
@@ -1001,6 +1030,7 @@ Item {
                                                 id: eth0Gateway0
                                                 value: eth0LocalGateway0
                                                 font.pixelSize: 18
+                                                font.family: uiFamily
                                                 up.indicator.width: 0
                                                 up.indicator.visible: false
                                                 editable: true
@@ -1017,6 +1047,7 @@ Item {
                                                 id: eth0Gateway1
                                                 value: eth0LocalGateway1
                                                 font.pixelSize: 18
+                                                font.family: uiFamily
                                                 up.indicator.width: 0
                                                 up.indicator.visible: false
                                                 editable: true
@@ -1033,6 +1064,7 @@ Item {
                                                 id: eth0Gateway2
                                                 value: eth0LocalGateway2
                                                 font.pixelSize: 18
+                                                font.family: uiFamily
                                                 up.indicator.width: 0
                                                 up.indicator.visible: false
                                                 editable: true
@@ -1049,6 +1081,7 @@ Item {
                                                 id: eth0Gateway3
                                                 value: eth0LocalGateway3
                                                 font.pixelSize: 18
+                                                font.family: uiFamily
                                                 up.indicator.width: 0
                                                 up.indicator.visible: false
                                                 editable: true
@@ -1081,6 +1114,7 @@ Item {
                                                 id: lableDNS1
                                                 color: "#a5ffffff"
                                                 text: qsTr("DNS1")
+                                                font.family: uiFamily
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 5
                                                 lineHeight: 0.9
@@ -1096,6 +1130,7 @@ Item {
                                                     id: eth0PriDNS0
                                                     value: eth0LocalPriDNS0
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1112,6 +1147,7 @@ Item {
                                                     id: eth0PriDNS1
                                                     value: eth0LocalPriDNS1
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1128,6 +1164,7 @@ Item {
                                                     id: eth0PriDNS2
                                                     value: eth0LocalPriDNS2
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1144,6 +1181,7 @@ Item {
                                                     id: eth0PriDNS3
                                                     value: eth0LocalPriDNS3
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1173,6 +1211,7 @@ Item {
                                                 id: lableDNS2
                                                 color: "#a5ffffff"
                                                 text: qsTr("DNS2")
+                                                font.family: uiFamily
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 5
                                                 lineHeight: 0.9
@@ -1188,6 +1227,7 @@ Item {
                                                     id: eth0SecDNS0
                                                     value: eth0LocalSecDNS0
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1204,6 +1244,7 @@ Item {
                                                     id: eth0SecDNS1
                                                     value: eth0LocalSecDNS1
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1220,6 +1261,7 @@ Item {
                                                     id: eth0SecDNS2
                                                     value: eth0LocalSecDNS2
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1236,6 +1278,7 @@ Item {
                                                     id: eth0SecDNS3
                                                     value: eth0LocalSecDNS3
                                                     font.pixelSize: 18
+                                                    font.family: uiFamily
                                                     up.indicator.width: 0
                                                     up.indicator.visible: false
                                                     editable: true
@@ -1265,6 +1308,7 @@ Item {
                                             Label {
                                                 color: "#a5ffffff"
                                                 text: qsTr("SSID")
+                                                font.family: uiFamily
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 5
                                                 lineHeight: 0.9
@@ -1281,6 +1325,7 @@ Item {
                                                     font.pixelSize: 18
                                                     placeholderText: "MyHotspot"
                                                     text: hotspotSsid
+                                                    font.family: uiFamily
                                                     onTextChanged: hotspotSsid = text
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: 50
@@ -1304,6 +1349,7 @@ Item {
                                             Label {
                                                 color: "#a5ffffff"
                                                 text: qsTr("Password")
+                                                font.family: uiFamily
                                                 anchors.fill: parent
                                                 anchors.leftMargin: 5
                                                 lineHeight: 0.9
@@ -1320,6 +1366,7 @@ Item {
                                                     id: hotspotPassField
                                                     font.pixelSize: 18
                                                     placeholderText: "••••••••"
+                                                    font.family: uiFamily
                                                     echoMode: TextInput.Password
                                                     text: hotspotPass          // คง binding เดิมของคุณ
                                                     onTextChanged: hotspotPass = text
@@ -1367,6 +1414,7 @@ Item {
                                 id: label6
                                 x: 10
                                 text: qsTr("NTP")
+                                font.family: uiFamily
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
                                 anchors.topMargin: 0
@@ -1389,6 +1437,7 @@ Item {
                                 anchors.rightMargin: 177
                                 TextField {
                                     id: textEdit
+                                    font.family: uiFamily
                                     text: qsTr("Text Edit")
                                     anchors.fill: parent
                                     font.pixelSize: 12
@@ -1414,6 +1463,7 @@ Item {
                                     Label {
                                         color: eth0EditLocalAddressConf ? "#ccffffff" :"#55ffffff"
                                         text: qsTr("SAVE")
+                                        font.family: uiFamily
                                         anchors.verticalCenter: parent.verticalCenter
                                         anchors.top: parent.top
                                         font.pixelSize: 18
@@ -1636,44 +1686,6 @@ Item {
     }
     
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /*##^##
 Designer {
     D{i:0;autoSize:true;height:800;width:1024}

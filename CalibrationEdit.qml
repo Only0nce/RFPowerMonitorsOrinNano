@@ -200,6 +200,7 @@ Item {
                     Label {
                         id: label1
                         text: qsTr("Low Power")
+                        font.family: uiFamily
                         font.pointSize: 12
                         Layout.preferredWidth: 100
                         verticalAlignment: Text.AlignVCenter
@@ -208,6 +209,7 @@ Item {
                     TextField {
                         id: lowPower
                         placeholderText: "Power (W)"
+                        font.family: uiFamily
                         font.pointSize: 14
                         inputMethodHints: Qt.ImhDigitsOnly
                         text: (calLowPower*1).toFixed(1)
@@ -238,6 +240,7 @@ Item {
                     Label {
                         id: label
                         text: qsTr("High Power")
+                        font.family: uiFamily
                         font.pointSize: 12
                         Layout.preferredWidth: 100
                         verticalAlignment: Text.AlignVCenter
@@ -245,6 +248,7 @@ Item {
                     TextField {
                         id: highPower
                         text: (calHighPower*1).toFixed(1)
+                        font.family: uiFamily
                         Layout.preferredHeight: -1
                         validator: RegExpValidator {
                             regExp: /^[-+]?\d+\.\d+/
@@ -275,6 +279,7 @@ Item {
                     Label {
                         id: label4
                         text: qsTr("Load V-Low")
+                        font.family: uiFamily
                         font.pointSize: 12
                         verticalAlignment: Text.AlignVCenter
                         Layout.preferredWidth: 100
@@ -283,6 +288,7 @@ Item {
                     TextField {
                         id: lowPowerV
                         text: (calLowVoltage*1).toFixed(3)
+                        font.family: uiFamily
                         Layout.preferredHeight: -1
                         Layout.fillWidth: true
                         placeholderText: "V Low (V)"
@@ -304,6 +310,7 @@ Item {
                             Label {
                                 id: label5
                                 text: qsTr("LOAD")
+                                font.family: uiFamily
                                 verticalAlignment: Text.AlignVCenter
                                 anchors.fill: parent
                                 horizontalAlignment: Text.AlignHCenter
@@ -337,6 +344,7 @@ Item {
                     Label {
                         id: label2
                         text: qsTr("Load V-High")
+                        font.family: uiFamily
                         font.pointSize: 12
                         verticalAlignment: Text.AlignVCenter
                         Layout.preferredWidth: 100
@@ -346,6 +354,7 @@ Item {
                         text: (calHighVoltage*1).toFixed(3)
                         Layout.preferredHeight: -1
                         placeholderText: "V High (V)"
+                        font.family: uiFamily
                         font.pointSize: 14
                         inputMethodHints: Qt.ImhDigitsOnly
                         Layout.fillWidth: true
@@ -365,6 +374,7 @@ Item {
                             Label {
                                 id: label6
                                 text: qsTr("LOAD")
+                                font.family: uiFamily
                                 verticalAlignment: Text.AlignVCenter
                                 anchors.fill: parent
                                 horizontalAlignment: Text.AlignHCenter
@@ -411,6 +421,7 @@ Item {
                                 id: label12
                                 color: "#99ffffff"
                                 text: qsTr("-")
+                                font.family: uiFamily
                                 font.pointSize: 18
                                 font.bold: true
                                 verticalAlignment: Text.AlignVCenter
@@ -445,6 +456,7 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         Layout.preferredHeight: -1
                         placeholderText: "RWD Offset"
+                        font.family: uiFamily
                         text: (calRwdOffset*1).toFixed(2)
                         font.pointSize: 14
                         inputMethodHints: Qt.ImhFormattedNumbersOnly
@@ -483,6 +495,7 @@ Item {
                             Label {
                                 id: label11
                                 color: "#99ffffff"
+                                font.family: uiFamily
                                 text: qsTr("+")
                                 font.pointSize: 18
                                 font.bold: true
@@ -532,6 +545,7 @@ Item {
                     id: label7
                     color: "#ccffffff"
                     text: qsTr("APPLY")
+                    font.family: uiFamily
                     font.pointSize: 14
                     anchors.bottomMargin: 10
                     anchors.topMargin: 10

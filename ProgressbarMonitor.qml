@@ -17,6 +17,7 @@ Item {
     Label {
         id: label
         text: name
+        font.family: uiFamily
         anchors.leftMargin: 0
         anchors.rightMargin: 0
         anchors.fill: parent
@@ -28,6 +29,7 @@ Item {
     Label {
         id: value
         text: aValue
+        font.family: uiFamily
         anchors.rightMargin: 10
         anchors.fill: parent
         verticalAlignment: Text.AlignTop

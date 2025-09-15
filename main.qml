@@ -16,10 +16,17 @@ import MouseEventSpy 1.0
 ApplicationWindow {
     id: window
     visible: true
-    width: 1280
-    height: 800
+    width: 1024
+    height: 600
     title: qsTr("Tabs")
     property string colorPink : "#E91E63"
+
+    FontLoader { id: k2d; source: "qrc:/fonts/K2D-Light.ttf" }
+    FontLoader { id: prompt; source: "qrc:/fonts/Prompt-ThinItalic.ttf" }
+    // เลือกเป็นดีฟอลต์ทั้งหน้าต่าง
+    font.family: k2d.name
+    font.pixelSize: 10          // หรือ pointSize: 9–10
+    property string uiFamily: k2d.name         // "Kanit", "IBM Plex Sans Thai", "K2D", "Prompt"
 
     // ===== Header text (แก้ loop) =====
     property string headerText: "iView"
@@ -242,18 +249,6 @@ ApplicationWindow {
     Component.onCompleted: {
         drawer_bottomBar.open()
         computeHeader()
-        //        appendRadioData(JSON.parse(radioId0))
-        //        appendRadioData(JSON.parse(radioId1))
-        //        appendRadioData(JSON.parse(radioId2))
-        //        appendRadioData(JSON.parse(radioId3))
-        //        appendRadioData(JSON.parse(radioId4))
-        //        appendRadioData(JSON.parse(radioId5))
-        //        appendRadioData(JSON.parse(radioId6))
-        //        appendRadioData(JSON.parse(radioId7))
-        //        appendRadioData(JSON.parse(radioId8))
-        //        appendRadioData(JSON.parse(radioId9))
-        //        appendRadioData(JSON.parse(radioId10))
-        //        appendRadioData(JSON.parse(radioId11))
     }
 
     onCurrentRoleIDSelectedChanged: computeHeader()
@@ -417,7 +412,7 @@ ApplicationWindow {
     function updateRadioData(JsonObject)
     {
         var s = JSON.stringify(JsonObject)
-        // console.log("JsonObject",s)
+        // console.log("updateRadioData",s)
         var radioID = parseInt(JsonObject.radioID)
         var listIndex = checkCurrentRadioList(radioID)
         if (listIndex >= 0){
@@ -1262,7 +1257,7 @@ ApplicationWindow {
         ToolButton {
             id: getscreenshot
             visible: true
-            font.family: "Courier"
+            font.family: k2d.name
             opacity: 1
 
             anchors.centerIn: parent
@@ -1313,6 +1308,7 @@ ApplicationWindow {
                 elide: Text.ElideRight
                 wrapMode: Text.NoWrap
                 anchors.margins: 8
+                font.family: k2d.name
             }
         }
 
@@ -1335,6 +1331,7 @@ ApplicationWindow {
             horizontalAlignment: Text.AlignRight
             font.pixelSize: 20
             font.bold: true
+            font.family: k2d.name
         }
         QtObject {
             id: dateTimeObject
@@ -1503,6 +1500,7 @@ ApplicationWindow {
                     verticalAlignment: Image.AlignVCenter
                     anchors.fill: parent
                     horizontalAlignment: Image.AlignHCenter
+                    font.family: k2d.name
                 }
                 onClicked: {
                     watt = (!watt)
@@ -1590,6 +1588,7 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
+                        font.family: k2d.name
                     }
                     onClicked: stepRole(-1)
                 }
@@ -1649,6 +1648,7 @@ ApplicationWindow {
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
+                        font.family: k2d.name
                     }
                     onClicked: stepRole(+1)
                 }
@@ -1737,7 +1737,7 @@ ApplicationWindow {
         // ListElement {index:3; source: "images/calibration.png"; name:"Calibration" }
         ListElement {index:4; source: "images/network.png"; name:"Network" }
         ListElement {index:5; source: "images/Wifi.png"; name:"Wifi" }
-        ListElement {index:6; source: "images/display.png"; name:"Setting" }
+        ListElement {index:6; source: "images/display.png"; name:"Settings" }
     }
 
     ListModel {
@@ -1981,7 +1981,7 @@ ApplicationWindow {
             }
             powerButton.onClicked: {
                 drawer_bottomBar.close()
-                contentDialog.open()
+                // contentDialog.open()
             }
         }
         onAboutToShow:  {
@@ -2045,6 +2045,7 @@ ApplicationWindow {
                 horizontalAlignment: Text.AlignHCenter
                 anchors.fill: parent
                 font.pixelSize: 18
+                font.family: k2d.name
             }
         }
         onClicked: {

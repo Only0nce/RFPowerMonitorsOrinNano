@@ -36,6 +36,7 @@ Item {
             id: element1
             color: "#ccffffff"
             text: title
+            font.family: uiFamily
             Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
             Layout.preferredWidth: 300
             Layout.fillHeight: true
@@ -53,6 +54,7 @@ Item {
             Button{
                 id: accepted
                 text: "Ok"
+                font.family: uiFamily
                 opacity: 0.8
                 Layout.preferredHeight: 65
                 Layout.preferredWidth: 150
@@ -65,6 +67,7 @@ Item {
             Button {
                 id: abort
                 text: "CANCEL"
+                font.family: uiFamily
                 opacity: 0.8
                 Layout.fillWidth: true
                 Layout.fillHeight: false

@@ -39,9 +39,9 @@ Item {
     // property color cBorder: "#FFFFFF"
 
     // ---- FONTS (Modern + Aggressive) ----
-    property string fontHeadlineFamily: "Kanit Black, Kanit, IBM Plex Sans Thai, Noto Sans Thai, Tahoma, Sans-Serif"
-    property string fontBodyFamily:     "IBM Plex Sans Thai, Noto Sans Thai, Prompt, Tahoma, Sans-Serif"
-    property string fontNumericFamily:  "Chakra Petch, JetBrains Mono, Roboto Mono, Prompt, Noto Sans Thai, Tahoma, Monospace"
+    property string fontHeadlineFamily: uiFamily // "Kanit Black, Kanit, IBM Plex Sans Thai, Noto Sans Thai, Tahoma, Sans-Serif"
+    property string fontBodyFamily:     uiFamily // "IBM Plex Sans Thai, Noto Sans Thai, Prompt, Tahoma, Sans-Serif"
+    property string fontNumericFamily:  uiFamily // "Chakra Petch, JetBrains Mono, Roboto Mono, Prompt, Noto Sans Thai, Tahoma, Monospace"
 
     // ---- Material theme ----
     Material.theme: Material.Dark
@@ -94,12 +94,12 @@ Item {
     property real _maxRwdPowerWatt: 50
     property real _maxRwdPowerDB: 0
 
-    property int _warningRssi: 0
-    property int _alertRssi: 0
-    property int _warningVSWR: 0
-    property int _alertVSWR: 0
-    property int _warningPower: 0
-    property int _alertPower: 0
+    property real _warningRssi: 0
+    property real _alertRssi: 0
+    property real _warningVSWR: 0
+    property real _alertVSWR: 0
+    property real _warningPower: 0
+    property real _alertPower: 0
 
     property real _vswr: 1
     property bool _connectionStatus: true
@@ -306,7 +306,8 @@ Item {
                     text: _stationName
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    font.family: fontHeadlineFamily
+                    // font.family: fontHeadlineFamily
+                    font.family: uiFamily
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.5
                     font.pixelSize: rectangle.height/12
@@ -335,7 +336,8 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
                         font.pixelSize: rectangle.height/20
-                        font.family: fontHeadlineFamily
+                        // font.family: fontHeadlineFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.4
                     }
@@ -351,7 +353,8 @@ Item {
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                         horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: rectangle.height/8
-                        font.family: fontNumericFamily
+                        // font.family: fontNumericFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.8
                     }
@@ -428,6 +431,7 @@ Item {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
 
                 ColumnLayout {
+                    visible: false
                     spacing: 2
                     Layout.fillHeight: true
                     Layout.preferredWidth: rectangle.width/2
@@ -442,7 +446,8 @@ Item {
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                         font.pixelSize: rectangle.height/20
-                        font.family: fontHeadlineFamily
+                        // font.family: fontHeadlineFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.4
                     }
@@ -457,7 +462,8 @@ Item {
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                         font.pixelSize: Math.max(10, rectangle.height/15 - 5)
-                        font.family: fontNumericFamily
+                        // font.family: fontNumericFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.6
                     }
@@ -489,7 +495,8 @@ Item {
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                         font.pixelSize: rectangle.height/20
-                        font.family: fontHeadlineFamily
+                        // font.family: fontHeadlineFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.4
                     }
@@ -504,7 +511,8 @@ Item {
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                         font.pixelSize: Math.max(10, rectangle.height/15 - 5)
-                        font.family: fontNumericFamily
+                        // font.family: fontNumericFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.6
                     }
@@ -536,7 +544,8 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                        font.family: fontHeadlineFamily
+                        // font.family: fontHeadlineFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.4
                     }
@@ -559,7 +568,8 @@ Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
-                        font.family: fontNumericFamily
+                        // font.family: fontNumericFamily
+                        font.family: uiFamily
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.6
                     }
@@ -619,7 +629,8 @@ Item {
                             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
                             Layout.preferredHeight: 33
                             verticalAlignment: Text.AlignVCenter
-                            font.family: fontHeadlineFamily
+                            // font.family: fontHeadlineFamily
+                            font.family: uiFamily
                             font.pixelSize: rectangle.height/20
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter
@@ -631,6 +642,7 @@ Item {
                             Button {
                                 id: setMEMCHInc
                                 text: (height/2) < font.pixelSize ? "" : qsTr("-")
+                                font.family: uiFamily
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 Layout.alignment: Qt.AlignRight | Qt.AlignBottom
@@ -647,6 +659,7 @@ Item {
                             Button {
                                 id: setMEMCHDec
                                 text: (height/2) < font.pixelSize ? "" : qsTr("+")
+                                font.family: uiFamily
                                 padding: 10
                                 spacing: 5
                                 Layout.fillWidth: true
@@ -688,7 +701,8 @@ Item {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
                             verticalAlignment: Text.AlignVCenter
-                            font.family: fontHeadlineFamily
+                            // font.family: fontHeadlineFamily
+                            font.family: uiFamily
                             font.pixelSize: rectangle.height/20
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter
@@ -705,7 +719,8 @@ Item {
                             currentIndex: _sqlLevel
                             displayText: currentIndex
                             font.pixelSize: rectangle.height/20
-                            font.family: fontHeadlineFamily
+                            // font.family: fontHeadlineFamily
+                            font.family: uiFamily
                             font.weight: Font.DemiBold
                             onCurrentIndexChanged: {
                                 setSqlLevel = currentIndex
@@ -738,7 +753,8 @@ Item {
                             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
                             Layout.preferredHeight: 33
                             verticalAlignment: Text.AlignVCenter
-                            font.family: fontHeadlineFamily
+                            // font.family: fontHeadlineFamily
+                            font.family: uiFamily
                             font.pixelSize: rectangle.height/20
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter
@@ -750,6 +766,7 @@ Item {
                             Button {
                                 id: _setRFPWRL1
                                 text: (height/2) < font.pixelSize ? "" : qsTr("L1")
+                                font.family: uiFamily
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 Layout.alignment: Qt.AlignLeft | Qt.AlignBottom
@@ -762,6 +779,7 @@ Item {
                             Button {
                                 id: _setRFPWRL2
                                 text: (height/2) < font.pixelSize ? "" : qsTr("L2")
+                                font.family: uiFamily
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 Layout.alignment: Qt.AlignHCenter | Qt.AlignBottom
@@ -774,6 +792,7 @@ Item {
                             Button {
                                 id: _setRFPWRH
                                 text: (height/2) < font.pixelSize ? "" : qsTr("H")
+                                font.family: uiFamily
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 Layout.alignment: Qt.AlignRight | Qt.AlignBottom
@@ -808,7 +827,8 @@ Item {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignHCenter | Qt.AlignTop
                             verticalAlignment: Text.AlignVCenter
-                            font.family: fontHeadlineFamily
+                            // font.family: fontHeadlineFamily
+                            font.family: uiFamily
                             font.pixelSize: rectangle.height/20
                             font.weight: Font.DemiBold
                             horizontalAlignment: Text.AlignHCenter
@@ -822,7 +842,8 @@ Item {
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                             verticalAlignment: Text.AlignVCenter
-                            font.family: fontNumericFamily
+                            // font.family: fontNumericFamily
+                            font.family: uiFamily
                             font.pixelSize: Math.max(10, rectangle.height/20 - 5)
                             font.weight: Font.DemiBold
                             font.letterSpacing: 0.6
@@ -852,7 +873,8 @@ Item {
                     color: "#000000"
                     font.pixelSize: rectangle.height/30
                     visible:  _busy || _txOn
-                    font.family: fontHeadlineFamily
+                    // font.family: fontHeadlineFamily
+                    font.family: uiFamily
                     font.weight: Font.DemiBold
                     font.letterSpacing: 0.6
                 }
@@ -907,7 +929,8 @@ Item {
                 text: qsTr("Not Connected")
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 font.pixelSize: Math.min(parent.height * 0.12, 56)
-                font.family: fontHeadlineFamily
+                // font.family: fontHeadlineFamily
+                font.family: uiFamily
                 font.weight: Font.DemiBold
                 font.letterSpacing: 1.2
                 renderType: Text.NativeRendering

@@ -42,6 +42,7 @@ Page {
         border.color: "#00000000"
         anchors.fill: parent
         WiFiCard {
+            font.family: uiFamily
             id: wifiInfo
             width: (page.width)
             height: 75
@@ -66,7 +67,7 @@ Page {
             ToolButton {
                 id: toolButtonBack
                 text: qsTr("BACK")
-                font.family: "Times New Roman"
+                font.family: uiFamily
                 font.pointSize: 14
                 Layout.fillHeight: true
                 Layout.preferredHeight: 50
@@ -95,7 +96,7 @@ Page {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     horizontalAlignment: Text.AlignHCenter
-                    font.family: "Times New Roman"
+                    font.family: uiFamily
                     font.pointSize: 12
                     Layout.fillWidth: true
                 }
@@ -116,7 +117,7 @@ Page {
                 id: toolButtonApply
                 text: "APPLY"
                 Layout.fillHeight: true
-                font.family: "Times New Roman"
+                font.family: uiFamily
                 font.pointSize: 14
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 Layout.preferredHeight: 80

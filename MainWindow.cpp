@@ -6,9 +6,11 @@ using namespace std;
 MainWindow::MainWindow(QObject *parent) : QObject(parent)
 {
     system("update-locale LC_TIME=POSIX");
+    // system("depmod -a > /dev/null 2>&1 &");
+    // system("insmod 8188eu.ko > /dev/null 2>&1 &");
     system("mkdir -p /etc/RFPowerMonitor/");
     system("systemctl daemon-reload");
-    system("modprobe r8188eu > /dev/null 2>&1 &");
+    // system("rmmod r8188eu rtl8xxxu 88x2bu > /dev/null 2>&1 &");
     system("systemctl stop iComSerialController1.service");
     system("systemctl stop iComSerialController2.service");
     system("sh /usr/local/bin/noblank.sh");
@@ -773,8 +775,10 @@ void MainWindow::TextMessageReceived(QString message,int txIndex, QString ipaddr
                 tx->rssiReceive = QJsonValue(command["rssi"]).toInt();
 
 
-                // qDebug() << "getCommand == view_transmitter_list";
-                tx->insertDataLogger = QJsonValue(command["insertDataLogger"]).toInt();
+                // qDebug() << "getCommand == tx->insertDataLogger" << tx->insertDataLogger
+                //          << " .toInt()" << QJsonValue(command["insertDataLogger"]).toInt()
+                //          << " .toBool()" << QJsonValue(command["insertDataLogger"]).toBool();
+                tx->insertDataLogger = QJsonValue(command["insertDataLogger"]).toBool();
                 tx->log_fwdPowerWatt = QJsonValue(command["fwdPowerWattList"]).toDouble();
                 tx->log_fwdPowerDB = QJsonValue(command["fwd_dBmList"]).toDouble();
                 tx->log_rwdPowerWatt = QJsonValue(command["rwdPowerWattList"]).toDouble();
@@ -1045,7 +1049,7 @@ void MainWindow::sendAllTransmitterInfoToQml(int id)
                     ;
             }
 
-            // qDebug() << "cppCommand message::" << message;
+            // qDebug() << "cppCommand tx->insertDataLogger::" << tx->insertDataLogger;
             // qDebug() << "connectionStatus:" << tx->connectionStatus << " tx->log_eventDuration" << tx->log_eventDuration
             //     << " tx->txIndex" << tx->txIndex;
             emit cppCommand(message);
@@ -2089,6 +2093,15 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         // system("systemctl stop HotspotManager.service");
         if (chatServer->WiFiManagerSocketClients != Q_NULLPTR)
             chatServer->sendMessageToWifi(qmlJson);
+    }
+    else if(getCommand == "ChangePassword"){
+
+        QString oldPassword = QJsonValue(command["oldPassword"]).toString();
+        QString newPassword = QJsonValue(command["newPassword"]).toString();
+        pwdMonitor = newPassword;
+        qDebug() << "ChangePassword oldPassword" << oldPassword
+                 << " newPassword" << newPassword;
+        myDatabase->updatePwdMonitor(newPassword);
     }
     else if(getCommand == "HotspotManagerSocketClients"){
         // system("systemctl stop HotspotManager.service");

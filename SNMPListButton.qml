@@ -67,6 +67,7 @@ Item {
                 Label {
                     id: label
                     color: "#ccffffff"
+                    font.family: uiFamily
                     text: iconName
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignTop

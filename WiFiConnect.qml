@@ -18,6 +18,7 @@ Page {
         color: "#79262626"
         anchors.fill: parent
         WiFiCard {
+            font.family: uiFamily
             id: wifiInfo
             width: (page.width)
             height: (page.height/4)
@@ -29,6 +30,7 @@ Page {
         }
 
         TextField {
+            font.family: uiFamily
             id: textPassword
             x: 198
             y: 195
@@ -56,7 +58,7 @@ Page {
             ToolButton {
                 id: toolButton
                 text: qsTr("BACK")
-                font.family: "Times New Roman"
+                font.family: uiFamily
                 font.pointSize: 14
                 Layout.fillHeight: true
                 Layout.preferredHeight: 50
@@ -76,7 +78,7 @@ Page {
             ToolButton {
                 id: toolButton2
                 text: qsTr("FORGET")
-                font.family: "Times New Roman"
+                font.family: uiFamily
                 font.pointSize: 14
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 Layout.fillHeight: true
@@ -93,7 +95,7 @@ Page {
             ToolButton {
                 id: toolButton1
                 text: wifiInfo.connectstatus ? qsTr("DISCONNECT") : qsTr("CONNECT")
-                font.family: "Times New Roman"
+                font.family: uiFamily
                 font.pointSize: 14
                 Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
                 Layout.preferredHeight: 80

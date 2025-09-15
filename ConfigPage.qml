@@ -1,14 +1,15 @@
 import QtQuick 2.0
 
 Item {
+    // === เลือกฟอนต์และน้ำหนักที่ต้องการที่นี่ ===
+    // property string uiFamily: k2d.name         // "Kanit", "IBM Plex Sans Thai", "K2D", "Prompt"
+    property int    uiWeight: Font.DemiBold          // Font.Light/Normal/Medium/DemiBold/Bold/Black
+
     property real row: 2
     property real column: 3
+
     GridView {
         id: gridView
-        anchors.rightMargin: 0
-        anchors.leftMargin: 0
-        anchors.bottomMargin: 0
-        anchors.topMargin: 0
         anchors.fill: parent
         clip: true
         flow: GridView.FlowLeftToRight
@@ -16,16 +17,16 @@ Item {
         contentWidth: (width/column)
         cellHeight: height/row
         cellWidth: width/column
+
         delegate: Item {
             id: itemMonitor
             width: gridView.cellWidth
             height: gridView.cellHeight
 
-            // ปรับง่าย ๆ ตรงนี้
             property color normalColor:  "#666666"
-            property color pressedColor: "#FFFFFF"   // เขียวหม่นตอนกด
+            property color pressedColor: "#FFFFFF"
             property color normalBorder: "#FFFFFF"
-            property color pressedBorder:"#4d4d4d"   // กรอบเขียวตอนกด
+            property color pressedBorder:"#4d4d4d"
 
             Rectangle {
                 id: card
@@ -33,12 +34,9 @@ Item {
                 width:  gridView.cellWidth  * 0.95
                 height: gridView.cellHeight * 0.95
                 radius: Math.min(width, height) * 0.06
-
-                // // ผูกกับสถานะเมาส์ -> ไม่ค้าง
                 color:       mouse.pressed ? pressedColor  : normalColor
                 border.color:mouse.pressed ? pressedBorder : normalBorder
                 border.width: Math.max(2, Math.min(width, height) * 0.012)
-
                 Behavior on color        { ColorAnimation { duration: 100 } }
                 Behavior on border.color { ColorAnimation { duration: 100 } }
             }
@@ -52,7 +50,12 @@ Item {
                 wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                font.bold: true
+
+                // ==== เปลี่ยนฟอนต์ที่นี่ ====
+                font.family: uiFamily
+                font.weight: uiWeight    // แทนการใช้ font.bold
+                // font.bold: true       // ไม่จำเป็นถ้าตั้ง weight แล้ว
+
                 property real base: Math.min(card.width, card.height)
                 font.pixelSize: Math.max(12, base * 0.22)
             }
@@ -61,27 +64,19 @@ Item {
                 id: mouse
                 anchors.fill: card
                 hoverEnabled: true
-                preventStealing: true   // กัน GridView ขโมย gesture
-                onCanceled: {           // กรณีกดแล้วลากหลุด/โดนขโมย
-                    // รีเซ็ตกลับปกติเสมอ
-                    // (ไม่ต้อง set สีเอง เพราะ color ผูกกับ mouse.pressed อยู่แล้ว)
-                }
-
+                preventStealing: true
                 onClicked: {
                     var t = name;
                     if      (t === "Power Sensor") { if (listView.currentIndex !== 2)  listView.currentIndex = 2; }
                     else if (t === "Role")         { if (listView.currentIndex !== 4)  listView.currentIndex = 4; }
                     else if (t === "Calibration")  { if (listView.currentIndex !== 7)  listView.currentIndex = 7; }
                     else if (t === "Network")      { if (listView.currentIndex !== 9)  listView.currentIndex = 9; }
-                    else if (t === "Setting")       { if (listView.currentIndex !== 11) listView.currentIndex = 11; }
+                    else if (t === "Settings")     { if (listView.currentIndex !== 11) listView.currentIndex = 11; }
                     else if (t === "Rx Info")      { if (listView.currentIndex !== 12) listView.currentIndex = 12; }
                     else if (t === "Wifi")         { if (listView.currentIndex !== 14) listView.currentIndex = 14; }
                 }
             }
         }
-
-
-
         model: listMenuButton
     }
 }

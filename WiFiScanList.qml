@@ -48,6 +48,7 @@ Item {
         x: (parent.width - width) / 2
         y: 100
         opacity: 0.95
+        font.family: uiFamily
 
         background: Rectangle {
             anchors.fill: parent
@@ -96,6 +97,7 @@ Item {
                 Layout.fillWidth: true
 
                 Text {
+                    font.family: uiFamily
                     text: "Hotspot is now active"
                     color: "#ffffff"
                     font.bold: true
@@ -106,6 +108,7 @@ Item {
                 }
 
                 Text {
+                    font.family: uiFamily
                     text: "Devices can now connect to this hotspot."
                     color: "#dddddd"
                     font.pixelSize: 14
@@ -145,6 +148,7 @@ Item {
 
             delegate: Item {
                 WiFiCard {
+                    font.family: uiFamily
                     width:  gridView.width
                     height: gridView.height/4
                     ssid:           list_ESSID
@@ -171,6 +175,7 @@ Item {
             id: hotspot
             text: qsTr("Hotspot")
             checked: curHotspotOn
+            font.family: uiFamily
             Layout.preferredWidth: 200
             Layout.preferredHeight: 50
             hoverEnabled: true
@@ -223,7 +228,8 @@ Item {
                 text: hotspot.text
                 color: hotspot.checked ? hotspot.onColor : "#E0E0E0"
                 font.pointSize: 20
-                font.family: "Times New Roman"
+                // font.family: "Times New Roman"
+                font.family: uiFamily
                 verticalAlignment: Text.AlignVCenter
             }
 
@@ -246,6 +252,7 @@ Item {
             id: swch
             text: qsTr("Wi-Fi")
             checked: wifiOn
+            font.family: uiFamily
             Layout.preferredWidth: 144
             Layout.preferredHeight: 50
             hoverEnabled: true
@@ -291,7 +298,8 @@ Item {
                 text: swch.text
                 color: swch.checked ? swch.onColor : "#E0E0E0"
                 font.pointSize: 20
-                font.family: "Times New Roman"
+                // font.family: "Times New Roman"
+                font.family: uiFamily
                 verticalAlignment: Text.AlignVCenter
             }
 

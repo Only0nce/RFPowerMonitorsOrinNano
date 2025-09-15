@@ -32,6 +32,7 @@ Page {
         anchors.fill: parent
         ToolButton
         {
+            font.family: uiFamily
             id: changeChannelButton1
             anchors.fill: parent
             z: 1
@@ -54,6 +55,7 @@ Page {
 
                 Label {
                     id: labelSSID
+                    font.family: uiFamily
                     text: ssid
                     anchors.verticalCenter: parent.verticalCenter
                     font.pointSize: 20

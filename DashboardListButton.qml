@@ -71,6 +71,7 @@ Item {
                     id: label
                     color: "#ccffffff"
                     text:  iconName
+                    font.family: uiFamily
                     Layout.fillHeight: true
                     font.bold: setfocus
                     Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
@@ -84,6 +85,7 @@ Item {
                     id: label1
                     color: "#ccffffff"
                     text:freq != 0 ? (freq/1e6).toFixed(4) + " MHz" : ""
+                    font.family: uiFamily
                     font.pointSize: 14
                     Layout.fillHeight: true
                     Layout.fillWidth: true

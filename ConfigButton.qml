@@ -60,6 +60,7 @@ Item {
                 id: label
                 color: "#ccffffff"
                 text: iconName
+                font.family: uiFamily
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                 font.italic: true
                 font.bold: true

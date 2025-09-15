@@ -24,7 +24,7 @@ int main(int argc, char *argv[])
 #endif
     qputenv("QT_IM_MODULE", QByteArray("qtvirtualkeyboard"));
 
-    QFont newFont("Kinnari");
+    QFont newFont("Fantasy");
 
     QApplication app(argc, argv);
     // QLoggingCategory::setFilterRules(QStringLiteral(

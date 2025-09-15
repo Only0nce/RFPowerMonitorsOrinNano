@@ -1817,6 +1817,8 @@ void Database::updatePwdMonitor(QString pwd){
     }
 
     db.close();
+
+    emit pwdMonitorSignal(pwd);
 }
 void Database::deletePwdMonitor(){
     if (!db.open())

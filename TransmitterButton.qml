@@ -63,6 +63,7 @@ Item {
             Label {
                 id: label
                 color: "#ccffffff"
+                font.family: uiFamily
                 text:  iconName
                 font.bold: false
                 font.italic: false

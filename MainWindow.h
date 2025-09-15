@@ -2,7 +2,7 @@
 #define MAINWINDOW_H
 #define XMLFILECONFIG "/etc/RFPowerMonitor/RFPowerMonitor.xml"
 
-#define SWVERSION "22082025 V1.2"
+#define SWVERSION "03092025 V1.2"
 #define HWVERSION "iVeweNano V2 2025"
 #include <QObject>
 #include <QtCore>

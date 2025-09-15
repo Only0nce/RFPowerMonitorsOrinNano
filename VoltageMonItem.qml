@@ -69,6 +69,7 @@ Item {
 
             Text {
                 id: title
+                font.family: uiFamily
                 color: "#e6ffffff"
                 text: _stationName
                 horizontalAlignment: Text.AlignHCenter
@@ -92,6 +93,7 @@ Item {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
 
                 Text {
+                    font.family: uiFamily
                     id: fwdPowerV
                     color: "#e6ffffff"
                     text: _fwdPowerVoltage.toFixed(3)+" Volt"
@@ -118,6 +120,7 @@ Item {
                     numcolorStye: 3
                 }
                 Text {
+                    font.family: uiFamily
                     id: element1
                     color: "#99ffffff"
                     text: qsTr("Forward Power Voltage")
@@ -141,6 +144,7 @@ Item {
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
 
                 Text {
+                    font.family: uiFamily
                     id: rwdPowerV
                     color: "#e6ffffff"
                     text: _rwdPowerVoltage.toFixed(3)+" Volt"
@@ -167,6 +171,7 @@ Item {
                     numcolorStye: 3
                 }
                 Text {
+                    font.family: uiFamily
                     id: element2
                     color: "#99ffffff"
                     text: qsTr("Reward Power Voltage")
@@ -214,6 +219,7 @@ Item {
             }
 
             Label {
+                font.family: uiFamily
                 id: label
                 color: "#80ffffff"
                 text: qsTr("Not Connected")

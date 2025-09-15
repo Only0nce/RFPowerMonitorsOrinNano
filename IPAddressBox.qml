@@ -33,6 +33,7 @@ Item {
             id: lableAddress
             color: "#a5ffffff"
             text: name
+            font.family: uiFamily
             anchors.fill: parent
             lineHeight: 0.9
             anchors.leftMargin: 5
@@ -50,6 +51,7 @@ Item {
                 down.indicator.visible: false
                 up.indicator.width: 0
                 font.pointSize: 20
+                font.family: uiFamily
                 up.indicator.visible: false
                 value: address0
                 editable: true
@@ -66,6 +68,7 @@ Item {
                 down.indicator.visible: false
                 up.indicator.width: 0
                 font.pointSize: 20
+                font.family: uiFamily
                 up.indicator.visible: false
                 value: address1
                 Layout.preferredHeight: 60
@@ -83,6 +86,7 @@ Item {
                 down.indicator.visible: false
                 up.indicator.width: 0
                 font.pointSize: 20
+                font.family: uiFamily
                 up.indicator.visible: false
                 value: address2
                 Layout.preferredHeight: 60
@@ -100,6 +104,7 @@ Item {
                 down.indicator.visible: false
                 up.indicator.width: 0
                 font.pointSize: 20
+                font.family: uiFamily
                 up.indicator.visible: false
                 value: address3
                 Layout.preferredHeight: 60

@@ -14,6 +14,8 @@ Item {
     property alias powerButton: powerButton
     property alias settingButton: settingButton
     property int countLogin: 0
+    property bool shutDownButton: false
+    property bool shutDownInterlock: false
 
     Popup {
         id: authen
@@ -45,6 +47,15 @@ Item {
             passwordField.focus = true
             passwordField.forceActiveFocus()
             Qt.callLater(function() { Qt.inputMethod.show() })   // เด้งคีย์บอร์ด
+        }
+
+
+        onClosed: {
+            // โค้ดที่จะรันหลังป๊อปอัพปิดเสร็จแล้ว
+            if(shutDownInterlock){
+                console.log("onClosed shutDownInterlock",shutDownInterlock)
+                contentDialog.open()
+            }
         }
 
         // พื้นหลังป๊อปอัพ: เทาเข้ม + กรอบแดงดุดัน + เงาเข้ม
@@ -90,12 +101,14 @@ Item {
                         color: "#FFFFFF"
                         font.pixelSize: 20
                         font.bold: true
+                        font.family: uiFamily
                         Layout.fillWidth: true
                     }
                     Text {
                         text: "Please enter your password to confirm access"
                         color: "#BDBDBD"
                         font.pixelSize: 14
+                        font.family: uiFamily
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
@@ -112,6 +125,7 @@ Item {
                     Layout.fillWidth: true
                     height: 34
                     font.pixelSize: 14
+                    font.family: uiFamily
                     leftPadding: 12
                     placeholderText: "Password"
                     placeholderTextColor: "#FFFFFF"
@@ -166,6 +180,7 @@ Item {
                         Text {
                             text: showPass.checked ? "Hide" : "Show"
                             color: "#E0E0E0"
+                            font.family: uiFamily
                             verticalAlignment: Text.AlignVCenter
                             font.pixelSize: 14
                         }
@@ -180,6 +195,7 @@ Item {
             //     text: passwordField.text.length >= 6 ? "Looks good" : "อย่างน้อย 6 ตัวอักษร"
                 visible: true
                 font.pixelSize: 12
+                font.family: uiFamily
             }
 
             // ปุ่มกด
@@ -193,6 +209,7 @@ Item {
                 Button {
                     id: cancelButton
                     text: "Cancel"
+                    font.family: uiFamily
                     implicitHeight: 42
                     implicitWidth: 92
                     background: Rectangle {
@@ -224,6 +241,7 @@ Item {
                 Button {
                     id: okButton
                     text: "OK"
+                    font.family: uiFamily
                     enabled: passwordField.text.length >= 1
                     implicitHeight: 42
                     implicitWidth: 92
@@ -235,6 +253,7 @@ Item {
                     contentItem: Text {
                         text: parent.text
                         color: "white"
+                        font.family: uiFamily
                         font.pixelSize: 14
                         font.bold: true
                         horizontalAlignment: Text.AlignHCenter
@@ -248,8 +267,15 @@ Item {
                     onClicked: {
                         if(pwdMonitor === passwordField.text){
                             console.log("AUTH OK, password:", passwordField.text)
+                            if(shutDownButton){
+                                shutDownInterlock = true
+                                myLogoutTimer.stop();
+                            }
+                            else{
+                                shutDownInterlock = false
+                                myLogoutTimer.restart();
+                            }
                             authen.close()
-                            myLogoutTimer.restart();
                         }
                         else {
                             countLogin++
@@ -296,16 +322,6 @@ Item {
         anchors.bottomMargin: 10
         anchors.fill: parent
         gradient: Gradient {
-            // GradientStop {
-            //     position: 0
-            //     // color: "#f4f4f4"
-            //     color: "#ffffff"
-            // }
-
-            // GradientStop {
-            //     position: 1
-            //     color: "#cccccc"
-            // }
             GradientStop { position: 0; color: "#d5fff9" }
             GradientStop { position: 1; color: "#d9d9d9" }
         }
@@ -389,6 +405,7 @@ Item {
                     verticalAlignment: Image.AlignVCenter
                 }
                 onClicked: {
+                    shutDownButton = false
                     if(!logoutTimeoutState)
                         authen.open()   // ← เปลี่ยนจาก setPwdPopup.open() เป็น authen.open()
                     else
@@ -456,6 +473,10 @@ Item {
                     horizontalAlignment: Image.AlignHCenter
                     fillMode: Image.PreserveAspectFit
                     verticalAlignment: Image.AlignVCenter
+                }
+                onClicked: {
+                    authen.open()   // ← เปลี่ยนจาก setPwdPopup.open() เป็น authen.open()
+                    shutDownButton = true
                 }
             }
 

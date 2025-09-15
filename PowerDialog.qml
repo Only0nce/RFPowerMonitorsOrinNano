@@ -6,9 +6,13 @@ Item {
 
     Rectangle {
         id: rectangle
-        color: "#26282b"
+        color: "#9e9e9e"
         radius: 5
         anchors.fill: parent
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#999999" }
+            GradientStop { position: 1; color: "#cccccc" }
+        }
     }
 
     GridLayout {
@@ -67,8 +71,10 @@ Item {
         Label {
             id: label
             text: qsTr("Shutdown")
-            font.pointSize: 13
-            opacity: 0.5
+            color: "#000000"
+            font.family: uiFamily
+            font.pointSize: 16
+            opacity: 1
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignBottom
@@ -78,8 +84,10 @@ Item {
         Label {
             id: label1
             text: qsTr("Restart")
-            font.pointSize: 13
-            opacity: 0.5
+            color: "#000000"
+            font.family: uiFamily
+            font.pointSize: 16
+            opacity: 1
             Layout.fillWidth: true
             verticalAlignment: Text.AlignBottom
             horizontalAlignment: Text.AlignHCenter
@@ -88,8 +96,10 @@ Item {
         Label {
             id: label2
             text: qsTr("Cancel")
-            font.pointSize: 13
-            opacity: 0.5
+            color: "#000000"
+            font.family: uiFamily
+            font.pointSize: 16
+            opacity: 1
             Layout.fillWidth: true
             verticalAlignment: Text.AlignBottom
             horizontalAlignment: Text.AlignHCenter

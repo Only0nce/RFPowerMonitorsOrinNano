@@ -26,7 +26,6 @@ Item {
         ColumnLayout {
             id: columnLayout
             anchors.fill: parent
-            layoutDirection: Qt.LeftToRight
             Image {
                 id: backButtonImage
                 source: "images/Terminal.png"
@@ -41,10 +40,13 @@ Item {
                 color: "#ccffffff"
                 text: iconName
                 horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignTop
+                verticalAlignment: Text.AlignVCenter
                 font.pointSize: 16
                 font.italic: false
+                font.family: uiFamily
                 font.bold: false
+                Layout.preferredWidth: 640
+                Layout.preferredHeight: 41
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
             }
@@ -65,6 +67,6 @@ Item {
 }
 /*##^##
 Designer {
-    D{i:0;autoSize:true;height:400;width:600}D{i:2}D{i:3}
+    D{i:0;autoSize:true;height:400;width:600}D{i:2}D{i:3}D{i:4}
 }
 ##^##*/

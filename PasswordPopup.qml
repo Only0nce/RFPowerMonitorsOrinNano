@@ -61,6 +61,7 @@ Popup {
                 Label {
                     text: root.titleText
                     color: "white"
+                    font.family: uiFamily
                     font.bold: true
                     font.pixelSize: 18
                     Layout.fillWidth: true
@@ -69,6 +70,7 @@ Popup {
                 Label {
                     text: root.messageText
                     color: "#DDDDDD"
+                    font.family: uiFamily
                     wrapMode: Text.WordWrap
                     Layout.fillWidth: true
                 }
@@ -81,6 +83,7 @@ Popup {
                     TextField {
                         id: passwordField
                         Layout.fillWidth: true
+                        font.family: uiFamily
                         placeholderText: "Password"
                         echoMode: showPass.checked ? TextInput.Normal : TextInput.Password
                         selectByMouse: true
@@ -97,6 +100,7 @@ Popup {
                     CheckBox {
                         id: showPass
                         text: "Show"
+                        font.family: uiFamily
                         Layout.alignment: Qt.AlignVCenter
                     }
                 }
@@ -105,6 +109,7 @@ Popup {
                 CheckBox {
                     id: confirmCheckBox
                     text: "Confirm password"
+                    font.family: uiFamily
                     checked: false
                 }
 
@@ -113,6 +118,7 @@ Popup {
                     visible: confirmCheckBox.checked
                     Layout.fillWidth: true
                     placeholderText: "Confirm password"
+                    font.family: uiFamily
                     echoMode: showPass.checked ? TextInput.Normal : TextInput.Password
                     onAccepted: okButton.clicked()
                     background: Rectangle {
@@ -128,6 +134,7 @@ Popup {
                     id: errorLabel
                     Layout.fillWidth: true
                     color: "#FF6B6B"
+                    font.family: uiFamily
                     wrapMode: Text.WordWrap
                     visible: text.length > 0
                     text: {
@@ -147,12 +154,14 @@ Popup {
 
                     Button {
                         text: "Cancel"
+                        font.family: uiFamily
                         onClicked: { root.canceled(); root.close(); }
                     }
 
                     Button {
                         id: okButton
                         text: "OK"
+                        font.family: uiFamily
                         enabled: errorLabel.text === "" && passwordField.text.length > 0
                         onClicked: {
                             if (!enabled) return

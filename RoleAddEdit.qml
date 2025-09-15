@@ -274,6 +274,7 @@ Item {
                         id: element
                         color: "#ccffffff"
                         text: "New Role"
+                        font.family: uiFamily
                         font.pixelSize: 24
                         font.bold: true
                         horizontalAlignment: Text.AlignHCenter
@@ -292,6 +293,7 @@ Item {
                             width: 50
                             color: "#ccffffff"
                             text: qsTr("Name")
+                            font.family: uiFamily
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
@@ -305,7 +307,8 @@ Item {
                             verticalAlignment: Text.AlignBottom
                             topPadding: 0
                             bottomPadding: 4
-                            placeholderText: "role Name"
+                            placeholderText: "Role Name"
+                            font.family: uiFamily
                             font.pointSize: 16
                             Layout.preferredWidth: 555
                             Layout.preferredHeight: 35
@@ -392,6 +395,7 @@ Item {
                             anchors.fill: parent
                             Label {
                                 text: qsTr("Back")
+                                font.family: uiFamily
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.top: parent.top
                                 horizontalAlignment: Text.AlignHCenter
@@ -448,6 +452,7 @@ Item {
                             anchors.fill: parent
                             Label {
                                 text: qsTr("Save")
+                                font.family: uiFamily
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.top: parent.top
                                 horizontalAlignment: Text.AlignHCenter
@@ -478,6 +483,7 @@ Item {
                             anchors.fill: parent
                             Label {
                                 text: qsTr("REMOVE")
+                                font.family: uiFamily
                                 anchors.fill: parent
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
@@ -499,6 +505,7 @@ Item {
                             anchors.fill: parent
                             Label {
                                 text: qsTr("SELECT")
+                                font.family: uiFamily
                                 anchors.verticalCenter: parent.verticalCenter
                                 anchors.top: parent.top
                                 horizontalAlignment: Text.AlignHCenter

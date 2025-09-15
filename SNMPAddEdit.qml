@@ -75,6 +75,7 @@ Item {
         modal: true
         focus: true
         dim: true
+        font.family: uiFamily
 
         x: Math.round((parent.width - width) / 2)
         y: Math.round((parent.height - height) / 2)
@@ -103,6 +104,7 @@ Item {
             Text {
                 text: "WARNING!"
                 color: "red"
+                font.family: uiFamily
                 font.bold: true
                 font.pointSize: 20
                 horizontalAlignment: Text.AlignHCenter
@@ -122,6 +124,7 @@ Item {
                 id: alertText
                 text: "Please try again to complete the process"
                 color: "#FFF"
+                font.family: uiFamily
                 font.pointSize: 12
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -129,6 +132,7 @@ Item {
 
             Button {
                 text: "Try again"
+                font.family: uiFamily
                 background: Rectangle {
                     color: "orange"
                     radius: 6
@@ -157,6 +161,7 @@ Item {
         dim: true
         modal: true
         clip: false
+        font.family: uiFamily
         //        dragMargin: 0
         //        edge: Qt.TopEdge
         Material.background:  "#00000000"
@@ -271,6 +276,7 @@ Item {
                     Text {
                         color: "#ccffffff"
                         text: qsTr("Name")
+                        font.family: uiFamily
                         font.pixelSize: 16
                         horizontalAlignment: Text.AlignLeft
                         verticalAlignment: Text.AlignVCenter
@@ -281,6 +287,7 @@ Item {
                         visible: false
                         color: "#ccffffff"
                         text: qsTr("IPAddress")
+                        font.family: uiFamily
                         font.pixelSize: 16
                         horizontalAlignment: Text.AlignLeft
                         verticalAlignment: Text.AlignVCenter
@@ -290,6 +297,7 @@ Item {
                     Text {
                         color: "#ccffffff"
                         text: qsTr("Frequency")
+                        font.family: uiFamily
                         font.pixelSize: 16
                         horizontalAlignment: Text.AlignLeft
                         verticalAlignment: Text.AlignVCenter
@@ -300,6 +308,7 @@ Item {
                     Text {
                         color: "#ccffffff"
                         text: qsTr("RSSI")
+                        font.family: uiFamily
                         font.pixelSize: 16
                         horizontalAlignment: Text.AlignLeft
                         verticalAlignment: Text.AlignVCenter
@@ -311,6 +320,7 @@ Item {
                         visible: true
                         color: "#ccffffff"
                         text: qsTr("IPAddress")
+                        font.family: uiFamily
                         font.pixelSize: 16
                         horizontalAlignment: Text.AlignLeft
                         verticalAlignment: Text.AlignVCenter
@@ -325,6 +335,7 @@ Item {
                         id: element
                         color: "#ccffffff"
                         text: "New SNMP"
+                        font.family: uiFamily
                         font.pixelSize: 24
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -337,6 +348,7 @@ Item {
                     TextField {
                         id: profileName
                         opacity: 0.8
+                        font.family: uiFamily
                         placeholderText: "Profile Name"
                         // onAccepted: { transmitterType.popup.visible = true }
                         font.pointSize: 16
@@ -349,6 +361,7 @@ Item {
                     TextField {
                         id: ipaddress
                         opacity: 0.8
+                        font.family: uiFamily
                         visible: false
                         placeholderText: "IPAddres"
                         inputMethodHints: Qt.ImhDigitsOnly
@@ -361,6 +374,7 @@ Item {
                     TextField {
                         id: oidFrequency
                         opacity: 0.8
+                        font.family: uiFamily
                         placeholderText: "OID Frequency"
                         // inputMethodHints: Qt.ImhDigitsOnly
                         // ปิด auto uppercase / auto capital letter
@@ -376,6 +390,7 @@ Item {
                     TextField {
                         id: oidRSSI
                         opacity: 0.8
+                        font.family: uiFamily
                         placeholderText: "OID RSSI"
                         // inputMethodHints: Qt.ImhDigitsOnly
                         // ปิด auto uppercase / auto capital letter
@@ -393,6 +408,7 @@ Item {
                         ToolButton {
                             id: backToTransmitterConf
                             opacity: 0.8
+                            font.family: uiFamily
                             onClicked: {
                                 stackView.pop()
                                 listView.currentIndex -= 1
@@ -405,6 +421,7 @@ Item {
                                 Label {
                                     id: label12
                                     text: qsTr("Back")
+                                    font.family: uiFamily
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.top: parent.top
                                     horizontalAlignment: Text.AlignHCenter
@@ -423,6 +440,7 @@ Item {
                         ToolButton {
                             id: saveToSNMPConf
                             opacity: 0.8
+                            font.family: uiFamily
                             onClicked: {
                                 // console.log("profileName",profileName.text," oidFrequency",oidFrequency.text," oidRSSI", oidRSSI.text, " snmpID:",snmpID)
                                 if(profileName.text === ""){
@@ -479,6 +497,7 @@ Item {
                                 Label {
                                     id: label13
                                     text: qsTr("SAVE")
+                                    font.family: uiFamily
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.top: parent.top
                                     horizontalAlignment: Text.AlignHCenter
@@ -502,6 +521,7 @@ Item {
                         opacity: 0.8
                         visible: true
                         enabled: false   // <--- ปิดการใช้งานปุ่ม
+                        font.family: uiFamily
                         onClicked: { removeTransmitterDialog.open() }
                         contentItem: Rectangle {
                             color: "#cc26282b"
@@ -509,6 +529,7 @@ Item {
                             anchors.fill: parent
                             Label {
                                 text: qsTr("REMOVE")
+                                font.family: uiFamily
                                 anchors.fill: parent
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter

@@ -57,6 +57,7 @@ Item {
                 id: dateLabel
                 color: "#ccffffff"
                 text:date
+                font.family: uiFamily
                 Layout.preferredWidth: (parent.width-10)/3
                 font.pointSize: 14
                 Layout.fillHeight: true
@@ -69,6 +70,7 @@ Item {
                 id: timeLabel
                 color: "#ccffffff"
                 text: time
+                font.family: uiFamily
                 Layout.preferredWidth: (parent.width-10)/3
                 Layout.fillHeight: true
                 font.pointSize: 14
@@ -81,6 +83,7 @@ Item {
                 id: durationLabel
                 color: "#ccffffff"
                 text: duration
+                font.family: uiFamily
                 Layout.preferredWidth: (parent.width-10)/3
                 Layout.fillHeight: true
                 font.pointSize: 14
@@ -93,6 +96,7 @@ Item {
                 id: fwdPeakLabel
                 color: "#00ff00"
                 text: fwdAvValue.toFixed(2)
+                font.family: uiFamily
                 font.bold: true
                 Layout.preferredWidth: (parent.width-10)/3
                 Layout.fillHeight: true
@@ -105,6 +109,7 @@ Item {
                 id: rwdPeakLabel
                 color: "#ffff00"
                 text: rwdPeakValue.toFixed(2)
+                font.family: uiFamily
                 font.bold: true
                 Layout.preferredWidth: (parent.width-10)/3
                 Layout.fillHeight: true
@@ -117,6 +122,7 @@ Item {
                 id: vswrPeakLabel
                 color: "#00ffff"
                 text: vswrPeakValue.toFixed(3)
+                font.family: uiFamily
                 font.bold: true
                 Layout.preferredWidth: (parent.width-10)/3
                 Layout.fillHeight: true

@@ -12,17 +12,24 @@ Item {
     property bool textControl: false
     property bool swtichControl: true
     property int oidSelect: 0
-
+    
     property double valWarningVSWR: 0
     property double valAlertVSWR: 0
     property int valInterval: 0
-
+    
     property bool stateWarningRssi:false
     property bool stateAlertRssi:false
     property bool stateInterval:false
-
+    
     property string displayTextColor: "white"
-
+    
+    // ผู้ช่วยกันพัง
+    function num(v, def){ v = parseFloat(v); return isNaN(v) ? def : v }
+    function safeGet(model, idx){
+        return (model && typeof model.get === "function" &&
+                idx >= 0 && idx < model.count) ? model.get(idx) : null
+    }
+    
     id: addTransmittersPage
     Material.theme: Material.Dark
     Material.accent: "#E91E63"
@@ -51,9 +58,11 @@ Item {
             switch1.checked = true
             oid1.enabled = true
             oid1.currentIndex = 0
-
+            
             alertRssi.text = ""
             warningRssi.text = ""
+            alertRssi.placeholderText = "Receive RSSI Warning"
+            warningRssi.placeholderText = "Receive RSSI Alert"
             valWarningVSWR = 1.00
             valAlertVSWR = 1.00
             valInterval = 1
@@ -63,6 +72,8 @@ Item {
             stateInterval = true
             displayTextColor = "white"
             // console.log("if swtichControl:",swtichControl)
+            removeTransmitter.opacity = 0
+            switch1.opacity = 0
         }
         else
         {
@@ -105,16 +116,20 @@ Item {
             receiveIpAddress.text = listTransmitter.get(currentTransmitterIndex).receive_ipaddress
             switch1.checked = listTransmitter.get(currentTransmitterIndex).receive_enable
             oid1.currentIndex = listTransmitter.get(currentTransmitterIndex).oid
-
+            
             warningRssi.text = listTransmitter.get(currentTransmitterIndex).warningRssi
             alertRssi.text = listTransmitter.get(currentTransmitterIndex).alertRssi
             valAlertVSWR = listTransmitter.get(currentTransmitterIndex).alertVSWR
             valWarningVSWR = listTransmitter.get(currentTransmitterIndex).warningVSWR
             valInterval = listTransmitter.get(currentTransmitterIndex).interval
             console.log("else oidSelect:",oidSelect)
+            removeTransmitter.opacity = 0.8
+            switch1.opacity = 0.8
         }
+        warningVSWRText1.visible = true
+        otherOID.visible = true
     }
-
+    
     onTransmitterIDChanged: {
         if (transmitterID == 0)
         {
@@ -141,6 +156,8 @@ Item {
             oid1.currentIndex = 0
             alertRssi.text = ""
             warningRssi.text = ""
+            alertRssi.placeholderText = "Receive RSSI Warning"
+            warningRssi.placeholderText = "Receive RSSI Alert"
             valWarningVSWR = 1.00
             valAlertVSWR = 1.00
             valInterval = 1
@@ -149,6 +166,8 @@ Item {
             stateWarningRssi = false
             stateInterval = true
             displayTextColor = "white"
+            removeTransmitter.opacity = 0
+            switch1.opacity = 0
         }
         else
         {
@@ -193,52 +212,56 @@ Item {
             valWarningVSWR = listTransmitter.get(currentTransmitterIndex).warningVSWR
             valInterval = listTransmitter.get(currentTransmitterIndex).interval
             console.log("myOIDModel",myOIDModel[oidSelect]," oidSelect",oidSelect)
+            removeTransmitter.opacity = 0.8
+            switch1.opacity = 0.8
         }
+        warningVSWRText1.visible = true
+        otherOID.visible = true
     }
-
-
+    
+    
     Connections {
-      id: txConn
-      // ป้องกัน target เป็น undefined ตอนเริ่มต้น และตัดการเชื่อมต่ออัตโนมัติเมื่อเป็น null
-      target: window || null
-      enabled: !!window
-      ignoreUnknownSignals: true
-
-      function onTransmitterModelUpdated(txId) {
-        if (txId === currentTxIDsettingup) {
-          refreshTransmitterForm();
+        id: txConn
+        // ป้องกัน target เป็น undefined ตอนเริ่มต้น และตัดการเชื่อมต่ออัตโนมัติเมื่อเป็น null
+        target: window || null
+        enabled: !!window
+        ignoreUnknownSignals: true
+        
+        function onTransmitterModelUpdated(txId) {
+            if (txId === currentTxIDsettingup) {
+                refreshTransmitterForm();
+            }
         }
-      }
     }
-
+    
     function refreshTransmitterForm() {
         var row = checkCurrentTransmitterList(currentTxIDsettingup)
         if (row < 0) return
         var tx = listTransmitter.get(row)
-
+        
         transmitterName.text      = tx.name || ""
         transmitterIpAddress.text = tx.ipaddress || ""
         maxPower.text             = String(tx.maxWPower ?? "")
         warningPower.text         = String(tx.warningWPower ?? "")
         alertPower.text           = String(tx.alertWPower ?? "")
-
+        
         warningRssi.text          = String(tx.warningRssi ?? "")
         alertRssi.text            = String(tx.alertRssi ?? "")
         warningVSWR.value         = Number(tx.warningVSWR ?? 1.00)
         alertVSWR.value           = Number(tx.alertVSWR ?? 1.00)
-
+        
         transmitterFrequency.text = (tx.freq !== undefined) ? String(Math.round(tx.freq)) : ""
         receiveIpAddress.text     = tx.receive_ipaddress || ""
         switch1.checked           = !!tx.receive_enable
         oid1.currentIndex         = Number(tx.oid || 0)
         sliderInterval.value      = Number(tx.interval || 1)
-
+        
         warningVSWRText.text      = "Warning VSWR " + warningVSWR.value.toFixed(2)
         alertVSWRText.text        = "Alert VSWR "   + alertVSWR.value.toFixed(2)
         intervalReceive.text      = "Interval "     + sliderInterval.value + " (s)"
     }
-
-
+    
+    
     function verifyTransmitterIPAddress(){
         if((transmitterIpAddress.text == "000.000.000.000")||(transmitterIpAddress.text == "")){
             transmitterIpAddress.focus = true
@@ -247,10 +270,10 @@ Item {
         else{
             //            transmitterIpAddress.text
         }
-
+        
         return true
     }
-
+    
     function verifyTransmitterAlertMaxPower(){
         if(alertPower.text == ""){
             alertPower.text = "50"
@@ -265,7 +288,7 @@ Item {
         }
         return true
     }
-
+    
     function verifyTransmitterWarningMaxPower(){
         if(warningPower.text == ""){
             warningPower.text = "50"
@@ -280,13 +303,13 @@ Item {
         }
         return true
     }
-
+    
     function showAlert(message) {
         alertText.text = message
         errorPopup.open()
     }
-
-
+    
+    
     Popup {
         id: errorPopup
         width: 400
@@ -294,23 +317,24 @@ Item {
         modal: true
         focus: true
         dim: true
-
+        font.family: uiFamily
+        
         x: Math.round((parent.width - width) / 2)
         y: Math.round((parent.height - height) / 2)
-
-
+        
+        
         background: Rectangle {
             color: "#5E5E5E"
             radius: 10
             // border.color: "#000000"  // กรอบฟ้าเหมือนในภาพ
             border.width: 2
         }
-
+        
         Column {
             anchors.centerIn: parent
             spacing: 20
             width: parent.width - 40
-
+            
             Image {
                 // source: "qrc:/icons/error_icon.png" // ❗ใส่ path ไอคอน error (หรือใช้ Emoji)
                 sourceSize.width: 50
@@ -318,16 +342,17 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 fillMode: Image.PreserveAspectFit
             }
-
+            
             Text {
                 text: "WARNING!"
                 color: "red"
+                font.family: uiFamily
                 font.bold: true
                 font.pointSize: 20
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter
             }
-
+            
             // Text {
             //     text: "Thank you for your request\nWe are unable to continue process"
             //     color: "#222"
@@ -336,18 +361,20 @@ Item {
             //     horizontalAlignment: Text.AlignHCenter
             //     anchors.horizontalCenter: parent.horizontalCenter
             // }
-
+            
             Text {
                 id: alertText
+                font.family: uiFamily
                 text: "Please try again to complete the process"
                 color: "#FFF"
                 font.pointSize: 12
                 horizontalAlignment: Text.AlignHCenter
                 anchors.horizontalCenter: parent.horizontalCenter
             }
-
+            
             Button {
                 text: "Try again"
+                font.family: uiFamily
                 background: Rectangle {
                     color: "orange"
                     radius: 6
@@ -363,10 +390,11 @@ Item {
             }
         }
     }
-
+    
     Popup {
         id: removeTransmitterDialog
         focus: true
+        font.family: uiFamily
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
         x: Math.round((parent.width - width) / 2)
         y: Math.round((parent.height - height) / 2)
@@ -404,7 +432,7 @@ Item {
             }
         }
     }
-
+    
     Rectangle {
         id: rectangle
         width: parent.width*0.3
@@ -468,23 +496,24 @@ Item {
             model: listTransmitter
         }
     }
-
+    
     Rectangle {
         id: rectangle1
         width: parent.width*0.7
         height: parent.height*1.7
         color: "#cc26282b"
         anchors.right: parent.right
-
+        
         ScrollView {
             id: scrollView
             anchors.fill: parent
-
-
+            
+            
+            
             ColumnLayout {
                 id: columnLayout4
-                x: 10
-                anchors.top: parent.top
+                x: 0
+                y: 0
                 Text {
                     id: element
                     color: "#ccffffff"
@@ -492,62 +521,68 @@ Item {
                     font.pixelSize: 24
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
+                    font.family: uiFamily
                     font.bold: true
                     Layout.preferredHeight: 50
                     Layout.fillWidth: true
                 }
-
+                
                 RowLayout {
                     id: rowLayout1
-                    x: 0
-                    y: 78
+                    
+                    
                     ColumnLayout {
                         id: columnLayout
-                        spacing: 10
+                        x: 546
+                        y: 165
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Name")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignRight
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            Layout.preferredHeight: 50
                         }
-
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Frequency")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignRight
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            Layout.preferredHeight: 50
                         }
-
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("IPv4 Address")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignRight
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            Layout.preferredHeight: 50
                         }
-
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Warning Power")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignRight
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            Layout.preferredHeight: 50
                         }
-
+                        
                         Text {
                             id: warningRSSIText
                             color: "#ccffffff"
@@ -555,30 +590,76 @@ Item {
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignRight
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            Layout.preferredHeight: 50
                         }
-
+                        
                         Text {
                             id: warningVSWRText
                             color: "#ccffffff"
                             text: qsTr("Warning VSWR 1.00")
                             font.pixelSize: 16
-                            horizontalAlignment: Text.AlignRight
+                            horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredWidth: 150
+                            Layout.preferredHeight: 50
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                            Layout.preferredHeight: 50
                         }
-
-                        Layout.fillWidth: true
-                        Layout.fillHeight: false
-                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
+                        
+                        Text {
+                            id: warningVSWRText1
+                            opacity: 0
+                            color: "#ccffffff"
+                            text: qsTr("Warning VSWR 1.00")
+                            font.pixelSize: 16
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
+                        
+                        Text {
+                            id: warningVSWRText2
+                            opacity: 0
+                            color: "#ccffffff"
+                            text: qsTr("Warning VSWR 1.00")
+                            font.pixelSize: 16
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                        }
                     }
-
+                    
                     ColumnLayout {
                         id: columnLayout1
+                        x: 148
+                        y: 7
+
+                        
+                        TextField {
+                            id: maxVSWROri
+                            opacity: 0.8
+                            visible: false
+                            placeholderText: "Power Sensor VSWR Max"
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            font.pointSize: 16
+                            font.family: uiFamily
+                            Layout.preferredWidth: 200
+                            Layout.preferredHeight: 50
+                            Layout.fillWidth: true
+                        }
+                        
+                        
+                        
                         TextField {
                             id: transmitterName
                             opacity: 0.8
@@ -587,11 +668,12 @@ Item {
                             placeholderText: "Power Sensor Name"
                             onAccepted: { transmitterType.popup.visible = true }
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
                         }
-
+                        
                         TextField {
                             id: transmitterFrequency
                             opacity: 0.8
@@ -600,11 +682,12 @@ Item {
                             placeholderText: "Frequency (Hz)"
                             inputMethodHints: Qt.ImhDigitsOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
                         }
-
+                        
                         TextField {
                             id: transmitterIpAddress
                             opacity: 0.8
@@ -616,11 +699,12 @@ Item {
                             onAccepted: { transmitterSIPPort.focus = true }
                             inputMethodHints: Qt.ImhDigitsOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
                         }
-
+                        
                         TextField {
                             id: warningPower
                             opacity: 0.8
@@ -629,65 +713,54 @@ Item {
                             placeholderText: "Transmitter Power Max (Watt)"
                             inputMethodHints: Qt.ImhDigitsOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
                         }
-
-
-
+                        
                         TextField {
                             id: warningRssi
                             opacity: 0.8
-                            readOnly: stateWarningRssi
                             color: displayTextColor
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignBottom
+                            readOnly: stateWarningRssi
                             placeholderText: "Receive RSSI Warning"
                             inputMethodHints: Qt.ImhFormattedNumbersOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
                         }
-
+                        
                         Slider {
                             id: warningVSWR
                             value: stateWarningRssi
+                            Layout.fillHeight: true
                             stepSize: 0.1
                             onValueChanged: {
                                 // console.log("Slider value changed:", value)
                                 // หรือเรียกฟังก์ชันอื่นได้ เช่น updateDisplay(value)
+                                if(warningVSWR.value.toFixed(2) === 2.0){
+                                    alertVSWR.value = 2.0
+                                    alertVSWRText.text = "Alert VSWR 2.0"
+                                }
+                                else{
+                                    alertVSWR.value = warningVSWR.value + 0.1
+                                    alertVSWRText.text = "Alert VSWR "+alertVSWR.value.toFixed(2)
+                                }
                                 warningVSWRText.text = "Warning VSWR "+ warningVSWR.value.toFixed(2)
                             }
                             enabled: stateInterval
                             bottomPadding: -6
                             Layout.fillWidth: true
-                            to: 2.00
-                            from: 1.10
+                            to: 2
+                            from: 1.1
                         }
-
-
-
-                        TextField {
-                            id: maxVSWROri
-                            opacity: 0.8
-                            visible: false
-                            placeholderText: "Power Sensor VSWR Max"
-                            inputMethodHints: Qt.ImhDigitsOnly
-                            font.pointSize: 16
-                            Layout.preferredWidth: 200
-                            Layout.preferredHeight: 50
-                            Layout.fillWidth: true
-                        }
-
-
-
-
                         ToolButton {
                             id: backToTransmitterConf
-                            x: 0
-                            y: 220
                             opacity: 0.8
                             onClicked: {
                                 stackView.pop()
@@ -706,6 +779,7 @@ Item {
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
                                     font.pointSize: 16
+                                    font.family: uiFamily
                                     font.capitalization: Font.AllUppercase
                                     anchors.horizontalCenter: parent.horizontalCenter
                                 }
@@ -715,14 +789,11 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: false
                         }
-
-
-
-
+                        
                         ToolButton {
                             id: removeTransmitter
                             opacity: 0.8
-                            visible: transmitterID != 0
+                            visible: true
                             onClicked: { removeTransmitterDialog.open() }
                             contentItem: Rectangle {
                                 color: "#cc26282b"
@@ -734,6 +805,7 @@ Item {
                                     horizontalAlignment: Text.AlignHCenter
                                     verticalAlignment: Text.AlignVCenter
                                     font.pointSize: 16
+                                    font.family: uiFamily
                                     font.capitalization: Font.AllUppercase
                                 }
                             }
@@ -741,14 +813,18 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: false
                         }
-
-
-
-
                     }
-
+                    
                     ColumnLayout {
-                        id: columnLayout3
+                        id: columnLayout2
+                        x: 360
+                        y: 0
+                        Layout.bottomMargin: 10
+
+
+
+
+
                         TextField {
                             id: receiveIpAddress
                             opacity: 0.8
@@ -757,170 +833,97 @@ Item {
                             verticalAlignment: Text.AlignBottom
                             validator: RegExpValidator {
                             }
+                            readOnly: true
                             placeholderText: "000.000.000.000"
-                            // onAccepted: { transmitterSIPPort.focus = true }
                             inputMethodHints: Qt.ImhDigitsOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
-                            readOnly: true
                         }
 
                         ComboBox {
                             id: oid1
-                            font.bold: false
-                            Layout.fillHeight: true
-                            Layout.fillWidth: true
-                            model: listOidCommand
                             textRole: "name"
-                            currentIndex: 0
-
-                            // พื้นหลังของ ComboBox
-                            background: Rectangle {
-                                radius: 6
-                                color: "#262626"
-                                border.color: "#404040"
-                                border.width: 1
-                            }
-
-                            // ลูกศรบอกว่าเลื่อนได้/กดได้
-                            indicator: Text {
-                                text: "\u2195"        // ↕
-                                color: "#B3B3B3"
-                                font.pixelSize: 14
-                                anchors.right: parent.right
-                                anchors.rightMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            // แถวที่แสดงเมื่อปิด popup
-                            contentItem: Text {
-                                text: oid1.displayText
-                                color: switch1.checked ? "#E6E6E6" : "#6E6E6E"   // ← ถ้า disabled ให้เป็นเทาเข้ม
-                                font.pixelSize: 16
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                elide: Text.ElideRight
-                            }
-
-
-                            // รายการใน popup (ให้โทนตรงกัน + ตัวเลือกที่เลือก = ตัวอักษรขาว)
-                            delegate: ItemDelegate {
-                                id: opt
-                                width: parent.width
-
-                                // กำหนดสถานะเลือกไว้ใช้ซ้ำ
-                                readonly property bool selected: (index === oid1.currentIndex)
-
-                                background: Rectangle {
-                                    anchors.fill: parent
-                                    color: opt.down    ? "#FF262626"
-                                         : opt.hovered ? "#CC262626"
-                                         : "#79262626"
-                                }
-
-                                contentItem: Row {
-                                    spacing: 5
-                                    anchors.verticalCenter: parent.verticalCenter
-
-                                    Image {
-                                        source: model.source
-                                        width: 30; height: 30
-                                        fillMode: Image.PreserveAspectFit
-                                    }
-                                    Text {
-                                        text: model.name
-                                        // ถ้าเป็นตัวที่เลือกอยู่ = ขาวล้วน, ถ้าเพียง hover = ขาวหม่น, อื่น ๆ = เทา
-                                        color: opt.selected ? "#FFFFFF"
-                                              : opt.hovered ? "#E6E6E6"
-                                              : "#B3B3B3"
-                                        font.pixelSize: 16
-                                        verticalAlignment: Text.AlignVCenter
-                                        elide: Text.ElideRight
-                                    }
-                                }
-
-                                onClicked: oid1.currentIndex = index
-                            }
-
-
-                            // ขนาด popup (เหมือนเดิม) + พื้นหลังให้เข้าชุด
-                            popup.height: Math.min(6, listOidCommand.count) * 50
                             popup.background: Rectangle {
-                                radius: 6
                                 color: "#262626"
+                                radius: 6
                                 border.color: "#404040"
                                 border.width: 1
                             }
-
                             onCurrentIndexChanged: {
                                 var item = listOidCommand.get(currentIndex)
                                 console.log("Selected:", item.name, item.freq, item.rssi)
                                 console.log("currentIndex", currentIndex)
                             }
-                        }
-
-
-
-                        // ComboBox {
-                        //     id: oid1
-                        //     currentIndex: oidSelect  // เลือกรายการที่ index = 2
-                        //     opacity: 0.8
-                        //     Layout.fillWidth: true
-                        //     enabled: false
-                        //     editable: false  // ✅ ปิดการพิมพ์ ให้เลือกได้อย่างเดียว
-                        //     model: myOIDModel
-                        //     font.pointSize: 16
-                        //     // width: 200          // ✅ กำหนดขนาดแน่นอน
-                        //     // height: 50          // ✅
-                        //     popup.height: (16 + 8) * 10
-                        //     popup.width: 300     // ปรับความกว้าง dropdown
-                        //     onActivated: {
-                        //         console.log("ComboBox Selected Index:", index);
-                        //         console.log("ComboBox Selected Value:", currentText);
-                        //         if(currentText === "manual"){
-                        //             oid2.text = ""
-                        //             oid2.opacity = 0.8
-                        //             oid2.readOnly = false
-                        //             textControl = true
-                        //             console.log("oid2.opacity:",oid2.opacity,
-                        //                         " oid2.readOnly:",oid2.readOnly,
-                        //                         " textControl:",textControl)
-                        //         }
-                        //         else{
-                        //             oid2.text = ""
-                        //             oid2.opacity = 0.0
-                        //             oid2.readOnly = true
-                        //             textControl = false
-                        //             console.log("oid2.opacity:",oid2.opacity,
-                        //                         " oid2.readOnly:",oid2.readOnly,
-                        //                         " textControl:",textControl)
-                        //         }
-
-                        //         // transmitterSIPPort.focus = true;  // ต้องแน่ใจว่า transmitterSIPPort มีอยู่จริง
-                        //     }
-                        // }
-
-
-
-                        Slider {
-                            id: sliderInterval
-                            x: 0
-                            y: 184
-                            value: valInterval
-                            enabled: stateInterval
-                            visible: false
-                            bottomPadding: -6
-                            stepSize: 1
-                            Layout.fillWidth: true
-                            to: 5
-                            from: 1
-                            onValueChanged: {
-                                // console.log("Slider value changed:", value)
-                                // หรือเรียกฟังก์ชันอื่นได้ เช่น updateDisplay(value)
-                                intervalReceive.text = "Interval "+ sliderInterval.value + " (s)"
+                            model: listOidCommand
+                            indicator: Text {
+                                color: "#b3b3b3"
+                                text: "\u2195"
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.right: parent.right
+                                anchors.rightMargin: 8
+                                font.pixelSize: 14
+                                font.family: uiFamily
                             }
+                            font.family: uiFamily
+                            font.bold: false
+                            delegate: ItemDelegate {
+                                id: opt
+                                width: parent.width
+                                property bool selected: (index === oid1.currentIndex)
+                                onClicked: { oid1.currentIndex = index }
+                                font.family: uiFamily
+                                contentItem: Row {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 5
+                                    Image {
+                                        width: 30
+                                        height: 30
+                                        source: model.source
+                                        fillMode: Image.PreserveAspectFit
+                                    }
+
+                                    Text {
+                                        color: opt.selected ? "#FFFFFF"
+                                                            : opt.hovered ? "#E6E6E6"
+                                                                          : "#B3B3B3"
+                                        text: model.name
+                                        elide: Text.ElideRight
+                                        font.pixelSize: 16
+                                        verticalAlignment: Text.AlignVCenter
+                                        font.family: uiFamily
+                                    }
+                                }
+                                background: Rectangle {
+                                    color: opt.down    ? "#FF262626"
+                                                       : opt.hovered ? "#CC262626"
+                                                                     : "#79262626"
+                                    anchors.fill: parent
+                                }
+                            }
+                            currentIndex: 0
+                            contentItem: Text {
+                                color: switch1.checked ? "#E6E6E6" : "#6E6E6E"
+                                text: oid1.displayText
+                                elide: Text.ElideRight
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 0
+                                font.pixelSize: 16
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                font.family: uiFamily
+                            }
+                            background: Rectangle {
+                                color: "#262626"
+                                radius: 6
+                                border.color: "#404040"
+                                border.width: 1
+                            }
+                            Layout.preferredWidth: 200
+                            Layout.preferredHeight: 50
+                            Layout.fillWidth: true
                         }
 
                         TextField {
@@ -934,6 +937,7 @@ Item {
                             placeholderText: "50"
                             inputMethodHints: Qt.ImhDigitsOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
@@ -945,20 +949,16 @@ Item {
                             visible: true
                             horizontalAlignment: Text.AlignHCenter
                             verticalAlignment: Text.AlignBottom
-                            validator: RegExpValidator { }
+                            validator: RegExpValidator {
+                            }
                             placeholderText: "40"
                             inputMethodHints: Qt.ImhDigitsOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
                         }
-
-                        // 🔹 Slider จริง
-
-
-
-
 
                         TextField {
                             id: alertRssi
@@ -973,42 +973,34 @@ Item {
                             placeholderText: "-90"
                             inputMethodHints: Qt.ImhFormattedNumbersOnly
                             font.pointSize: 16
+                            font.family: uiFamily
                             Layout.preferredWidth: 200
                             Layout.preferredHeight: 50
                             Layout.fillWidth: true
                         }
 
-
                         Slider {
                             id: alertVSWR
-                            x: 0
-                            y: 184
+                            height: 50
                             value: valAlertVSWR
+                            Layout.fillHeight: true
                             stepSize: 0.1
                             onValueChanged: {
                                 // console.log("Slider value changed:", value)
                                 // หรือเรียกฟังก์ชันอื่นได้ เช่น updateDisplay(value)
                                 alertVSWRText.text = "Alert VSWR "+ alertVSWR.value.toFixed(2)
                             }
+                            font.family: uiFamily
                             enabled: stateInterval
                             bottomPadding: -6
                             Layout.fillWidth: true
-                            to: 2.00
-                            from: 1.10
+                            to: 2
+                            from: 1.1
                         }
-
-
                         ToolButton {
                             id: buttonSaveTransmitter
                             opacity: 0.8
-
-                            // ผู้ช่วยกันพัง
-                            function num(v, def){ v = parseFloat(v); return isNaN(v) ? def : v }
-                            function safeGet(model, idx){
-                                return (model && typeof model.get === "function" &&
-                                        idx >= 0 && idx < model.count) ? model.get(idx) : null
-                            }
-
+                            Layout.fillHeight: false
                             onClicked: {
                                 try {
                                     if (transmitterFrequency.text === "") transmitterFrequency.text = "0"
@@ -1114,35 +1106,35 @@ Item {
                                         showAlert("Save failed: " + e)
                                 }
                             }
-
+                            font.family: uiFamily
                             contentItem: Rectangle {
                                 id: rectangle5
                                 color: "#cc26282b"
                                 radius: height * 0.05
                                 anchors.fill: parent
+                                anchors.topMargin: 2
+                                anchors.bottomMargin: -4
                                 Label {
                                     text: qsTr("Save")
                                     anchors.verticalCenter: parent.verticalCenter
-                                    anchors.horizontalCenter: parent.horizontalCenter
                                     font.pointSize: 16
+                                    font.family: uiFamily
                                     font.capitalization: Font.AllUppercase
+                                    anchors.horizontalCenter: parent.horizontalCenter
                                 }
                             }
-                            Layout.preferredWidth: 80
+                            Layout.preferredWidth: 200
                             Layout.preferredHeight: 55
                             Layout.fillWidth: true
-                            Layout.fillHeight: false
                         }
-
-
                         Switch {
                             id: switch1
+                            height: 60
+                            visible: true
                             text: qsTr("Receive")
-                            visible: swtichControl
+                            Layout.fillWidth: true
                             spacing: 80
-                            font.pointSize: 16
-                            Layout.fillHeight: false
-                            onCheckedChanged:{
+                            onCheckedChanged: {
                                 if(switch1.checked == true){
                                     // console.log("switch1 true");
                                     receiveIpAddress.readOnly = false
@@ -1177,72 +1169,86 @@ Item {
                                     // oid2.readOnly = true
                                 }
                             }
+                            font.pointSize: 16
+                            font.family: uiFamily
+                            Layout.fillHeight: true
                         }
-
+                        Slider {
+                            id: sliderInterval
+                            visible: false
+                            value: valInterval
+                            stepSize: 1
+                            onValueChanged: {
+                                // console.log("Slider value changed:", value)
+                                // หรือเรียกฟังก์ชันอื่นได้ เช่น updateDisplay(value)
+                                intervalReceive.text = "Interval "+ sliderInterval.value + " (s)"
+                            }
+                            font.family: uiFamily
+                            enabled: stateInterval
+                            bottomPadding: -6
+                            Layout.fillWidth: true
+                            to: 5
+                            from: 1
+                        }
                     }
 
                     ColumnLayout {
-                        id: columnLayout2
-                        spacing: 10
+                        id: columnLayout3
+                        x: 353
+                        y: 0
+                        
+                        
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Receiver Address")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
                             Layout.preferredHeight: 50
                         }
-
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Receiver Name")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
                             Layout.preferredHeight: 50
                         }
-
-                        Text {
-                            id: intervalReceive
-                            visible: false
-                            color: "#ccffffff"
-                            text: qsTr("Interval 1 (s)")
-                            font.pixelSize: 16
-                            horizontalAlignment: Text.AlignLeft
-                            verticalAlignment: Text.AlignVCenter
-                            Layout.preferredHeight: 50
-                        }
-
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Max Power")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
                             Layout.preferredHeight: 50
                         }
-
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Alert Power")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
                             Layout.preferredHeight: 50
                         }
-
-
-
+                        
                         Text {
                             color: "#ccffffff"
                             text: qsTr("Alert RSSI (dB)")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
                             Layout.preferredHeight: 50
                         }
-
-
+                        
                         Text {
                             id: alertVSWRText
                             color: "#ccffffff"
@@ -1250,64 +1256,46 @@ Item {
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
                             Layout.preferredHeight: 50
                         }
-
-
-
                         Text {
                             id: otherOID
+                            opacity: 0
+                            visible: true
                             color: "#ccffffff"
                             text: qsTr("Manual OID")
                             font.pixelSize: 16
                             horizontalAlignment: Text.AlignLeft
                             verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
                             Layout.preferredHeight: 50
-                            visible: textControl
                         }
-
-
-
-                        Layout.fillWidth: true
-                        Layout.fillHeight: false
-                        Layout.alignment: Qt.AlignRight | Qt.AlignTop
-
-
-
-
-
+                        Text {
+                            id: intervalReceive
+                            opacity: 0
+                            visible: true
+                            color: "#ccffffff"
+                            text: qsTr("Interval 1 (s)")
+                            font.pixelSize: 16
+                            horizontalAlignment: Text.AlignLeft
+                            verticalAlignment: Text.AlignVCenter
+                            font.family: uiFamily
+                            Layout.preferredHeight: 50
+                        }
                     }
+
+                    
+                    
+                    
+                    
+                    
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
                 }
             }
-
+            
         }
     }
-
+    
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

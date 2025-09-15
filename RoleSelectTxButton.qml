@@ -26,7 +26,6 @@ Item {
     // alias ที่ภายนอกใช้งาน
     property alias backButtonImage: backButtonImage
     property alias label: label
-    property alias rs232Button: rs232Button
     property alias transmitterIdSelected: transmitterIdSelected
 
     // แจ้งภายนอกเมื่อเลือก TX ใหม่
@@ -34,6 +33,7 @@ Item {
 
     width: 300
     height: 100
+    property alias rs232Button: rs232Button
 
     // ---------- FX ----------
     DropShadow {
@@ -77,6 +77,7 @@ Item {
                 Layout.preferredWidth: 90
                 Layout.preferredHeight: 40
                 Layout.alignment: Qt.AlignVCenter
+                font.family: uiFamily
                 background: Rectangle { anchors.fill: parent; color: "transparent" }
                 contentItem: Rectangle {
                     anchors.fill: parent; color: "#00ffffff"
@@ -95,9 +96,12 @@ Item {
                         visible: (iconName === " 1" || iconName === " 2")
                         color: rs232Enable ? "#ffffff" : "#555555"
                         text: qsTr("RS232")
+                        font.family: uiFamily
                         rotation: 270
                         anchors.left: parent.left
                         anchors.bottom: parent.bottom
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignTop
                     }
                 }
             }
@@ -108,6 +112,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.rightMargin: 4
                 opacity: 0.8
+                font.family: uiFamily
 
                 model: listTransmitter
                 textRole: ""   // จัดการข้อความเอง
@@ -155,6 +160,7 @@ Item {
                     Text {
                         text: transmitterIdSelected.txNameForIndex(transmitterIdSelected.currentIndex)
                         color: "#FFFFFF"
+                        font.family: uiFamily
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -162,6 +168,7 @@ Item {
                     Text {
                         text: transmitterIdSelected.rxNameForIndex(transmitterIdSelected.currentIndex)
                         color: "#FFFFFF"
+                        font.family: uiFamily
                         elide: Text.ElideRight
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -178,6 +185,7 @@ Item {
                 // delegate แสดงในรายการ (ปรับสีเข้ม)
                 delegate: ItemDelegate {
                     id: row
+                    font.family: uiFamily
                     width: ListView.view ? ListView.view.width : parent.width
                     highlighted: (index === transmitterIdSelected.currentIndex)
 
@@ -190,9 +198,9 @@ Item {
 
                     contentItem: Row {
                         spacing: 8
-                        Text { text: transmitterIdSelected.txNameForIndex(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight }
-                        Text { text: " | "; color: row.highlighted ? "#FFFFFF" : "#808080" }
-                        Text { text: transmitterIdSelected.rxNameForIndex(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight }
+                        Text { text: transmitterIdSelected.txNameForIndex(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight;font.family: uiFamily }
+                        Text { text: " | "; color: row.highlighted ? "#FFFFFF" : "#808080";font.family: uiFamily }
+                        Text { text: transmitterIdSelected.rxNameForIndex(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight;font.family: uiFamily }
                     }
 
                     onClicked: {
@@ -207,6 +215,7 @@ Item {
                     y: transmitterIdSelected.height
                     width: transmitterIdSelected.width
                     padding: 0
+                    font.family: uiFamily
                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
                     background: Rectangle {
                         color: "#FF1E1E1E"
@@ -259,6 +268,7 @@ Item {
                         text: "\u25B2"              // ▲
                         color: "#CCFFFFFF"
                         font.pixelSize: 10
+                        font.family: uiFamily
                         anchors.top: parent.top
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.topMargin: 2
@@ -270,6 +280,7 @@ Item {
                         text: "\u25BC"              // ▼
                         color: "#CCFFFFFF"
                         font.pixelSize: 10
+                        font.family: uiFamily
                         anchors.bottom: parent.bottom
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottomMargin: 2
