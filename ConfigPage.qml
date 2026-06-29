@@ -68,11 +68,11 @@ Item {
                 onClicked: {
                     var t = name;
                     if      (t === "Power Sensor") { if (listView.currentIndex !== 2)  listView.currentIndex = 2; }
-                    else if (t === "Role")         { if (listView.currentIndex !== 4)  listView.currentIndex = 4; }
+                    else if (t === "Site")         { if (listView.currentIndex !== 4)  listView.currentIndex = 4; }
                     else if (t === "Calibration")  { if (listView.currentIndex !== 7)  listView.currentIndex = 7; }
                     else if (t === "Network")      { if (listView.currentIndex !== 9)  listView.currentIndex = 9; }
                     else if (t === "Settings")     { if (listView.currentIndex !== 11) listView.currentIndex = 11; }
-                    else if (t === "SNMP Conf")      { if (listView.currentIndex !== 12) listView.currentIndex = 12; }
+                    else if (t === "RX SNMP Info")      { if (listView.currentIndex !== 12) listView.currentIndex = 12; }
                     else if (t === "Wifi") {
                         if (featureWifi && listView.currentIndex !== 14)
                             listView.currentIndex = 14;

@@ -26,7 +26,7 @@ Item {
         console.log("currentRoleIDsetingup", currentRoleIDsetingup)
         if (currentRoleIDsetingup == 0) {
             roleName.text = ""
-            roleName.placeholderText = "Role Name"
+            roleName.placeholderText = "Site Name"
             roleID = currentRoleIDsetingup
             listRoleConfig.get(0).txIdSelected = 0
             // listRoleConfig.get(0).rs232On = false
@@ -48,7 +48,7 @@ Item {
             listRoleConfig.get(15).txIdSelected = 0
             transmitterIdSelected.currentIndex = 0
         } else {
-            element.text = "Edit role"
+            element.text = "Edit site"
             var currentroleIndex = checkCurrentRoleList(currentRoleIDsetingup)
             console.log("currentRoleIDsetingup", currentRoleIDsetingup)
             roleName.text = listRole.get(currentroleIndex).name
@@ -103,12 +103,12 @@ Item {
     onRoleIDChanged: {
         if (roleID == 0) {
             roleName.text = ""
-            element.text = "New role"
+            element.text = "New site"
 
             for (var i = 0; i < 16; i++)
                 listRoleConfig.setProperty(i, "txIdSelected", 0)
         } else {
-            element.text = "Edit role"
+            element.text = "Edit site"
             reloadRoleConfigFromRoleId(roleID)
         }
     }
@@ -164,7 +164,7 @@ Item {
         RemoveItemDialog {
             id: removeItemDialog
             anchors.fill: parent
-            title: "Remove Role!"
+            title: "Remove Site!"
             abort.onClicked: {
                 removeRoleDialog.close()
             }
@@ -173,7 +173,7 @@ Item {
                 removeRoleDialog.close()
                 currentRoleIDsetingup = 0
                 roleName.text = ""
-                element.text = "New role"
+                element.text = "New site"
 
                 for (var i = 0; i < 16; i++)
                     listRoleConfig.setProperty(i, "txIdSelected", 0)
@@ -197,7 +197,7 @@ Item {
         Material.background: "#00000000"
         RemoveItemDialog {
             anchors.fill: parent
-            title: "Please confirm to choose this role!"
+            title: "Please confirm to choose this site!"
             abort.onClicked: {
                 selectRoleDialog.close()
             }
@@ -295,7 +295,7 @@ Item {
                     Text {
                         id: element
                         color: "#ccffffff"
-                        text: "New Role"
+                        text: "New Site"
                         font.family: uiFamily
                         font.pixelSize: 24
                         font.bold: true
@@ -329,7 +329,7 @@ Item {
                             verticalAlignment: Text.AlignBottom
                             topPadding: 0
                             bottomPadding: 4
-                            placeholderText: "Role Name"
+                            placeholderText: "Site Name"
                             font.family: uiFamily
                             font.pointSize: 16
                             Layout.preferredWidth: 555

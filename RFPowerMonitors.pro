@@ -22,6 +22,10 @@ LIBS += -lgpiod -lnetsnmp -lnetsnmpagent -lnetsnmphelpers -pthread
 # - WiFi QML files stay in qml.qrc for safety, but the menu/navigation is hidden
 #   and C++ blocks WiFi commands when HW_WIFI is not enabled.
 # ============================================================
+
+CONFIG+=HW_5G
+CONFIG+=HW_WIFI
+
 contains(CONFIG, HW_WIFI) {
     DEFINES += IVIEW_HAS_WIFI
     message("Build feature: WiFi/Hotspot enabled")

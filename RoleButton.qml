@@ -7,7 +7,7 @@ import QtGraphicalEffects 1.0
 import QtCharts 2.2
 Item {
     property real buttonID: 0
-    property string iconName: "New Role"
+    property string iconName: "New Site"
     property alias backButtonImage: backButtonImage
     property alias label: label
     property alias button: button

@@ -978,9 +978,9 @@ ApplicationWindow {
 
     function rebuildConfigMenu() {
         listMenuButton.clear()
-        listMenuButton.append({"index": 1, "source": "images/role.png", "name": "Role"})
+        listMenuButton.append({"index": 1, "source": "images/role.png", "name": "Site"})
         listMenuButton.append({"index": 0, "source": "images/radioIcon.png", "name": "Power Sensor"})
-        listMenuButton.append({"index": 2, "source": "images/Terminal.png", "name": "SNMP Conf"})
+        listMenuButton.append({"index": 2, "source": "images/Terminal.png", "name": "RX SNMP Info"})
         listMenuButton.append({"index": 4, "source": "images/network.png", "name": "Network"})
 
         if (featureWifi) {
@@ -1046,7 +1046,7 @@ ApplicationWindow {
                 var it = listRole.get(idx)
                 name = (it && it.name) ? String(it.name) : ""
             }
-            headerText = name ? ("iView — Role " + name) : "iView"
+            headerText = name ? ("iView — Site " + name) : "iView"
             console.log("computeHeader idx:", idx)
         } catch (e) {
             console.warn("computeHeader error:", e)
@@ -2772,7 +2772,7 @@ ApplicationWindow {
     ListModel
     {
         id: listRole
-        ListElement {index:0; source: "images/newRoleIcon.png"; name:"New Role";txId1:0;txId2:0;txId3:0;txId4:0;txId5:0;txId6:0;txId7:0;txId8:0;txId9:0;txId10:0;txId11:0;txId12:0;txId13:0;txId14:0;txId15:0;txId16:0;rs232Id1:false;rs232Id2:false}
+        ListElement {index:0; source: "images/newRoleIcon.png"; name:"New Site";txId1:0;txId2:0;txId3:0;txId4:0;txId5:0;txId6:0;txId7:0;txId8:0;txId9:0;txId10:0;txId11:0;txId12:0;txId13:0;txId14:0;txId15:0;txId16:0;rs232Id1:false;rs232Id2:false}
         //        ListElement {index:1; source: "images/role.png"; name:"Role 1";}
         //        ListElement {index:2; source: "images/role.png"; name:"Role 2";}
         //        ListElement {index:3; source: "images/role.png"; name:"Role 3";}
