@@ -42,6 +42,16 @@ ApplicationWindow {
     signal qmlCommand(string msg)
     signal transmitterModelUpdated(int txId)
     signal rfMonitor(int txId)
+    signal hotspotStateChanged(bool on)
+    signal wifiStateChanged(bool on)
+    signal roleDataUpdated(int id)
+    signal oidCommandUpdated(int id)
+    signal setLocation(string location)
+    signal updateNTPServer(string ntpServer)
+
+    property string currentTimeZone: ""
+    property string currentNTPServer: ""
+
     property real rssi: 0
     property string pwdMonitor: ""
     property bool interlock_logout: false
@@ -246,9 +256,716 @@ ApplicationWindow {
         //        console.log("row,column",row,column)
     }
 
+    property alias locationModelRef: locationModel
+    property int count: locationModel.count
+
+    property var locationList: [
+        "Select location",
+        "CET",
+        "CST6CDT",
+        "Cuba",
+        "EET",
+        "Egypt",
+        "Eire",
+        "EST",
+        "EST5EDT",
+        "Factory",
+        "GB",
+        "GMT",
+        "Hongkong",
+        "HST",
+        "Iceland",
+        "Iran",
+        "Israel",
+        "Jamaica",
+        "Japan",
+        "Kwajalein",
+        "Libya",
+        "MET",
+        "MST",
+        "MST7MDT",
+        "Navajo",
+        "NZ",
+        "NZ-CHAT",
+        "Poland",
+        "Portugal",
+        "PRC",
+        "PST8PDT",
+        "ROC",
+        "ROK",
+        "Singapore",
+        "Turkey",
+        "UCT",
+        "UTC",
+        "W-SU",
+        "WET",
+        "Africa/Abidjan",
+        "Africa/Accra",
+        "Africa/Addis_Ababa",
+        "Africa/Algiers",
+        "Africa/Asmara",
+        "Africa/Asmera",
+        "Africa/Bamako",
+        "Africa/Bangui",
+        "Africa/Banjul",
+        "Africa/Bissau",
+        "Africa/Blantyre",
+        "Africa/Brazzaville",
+        "Africa/Bujumbura",
+        "Africa/Cairo",
+        "Africa/Casablanca",
+        "Africa/Ceuta",
+        "Africa/Conakry",
+        "Africa/Dakar",
+        "Africa/Dar_es_Salaam",
+        "Africa/Djibouti",
+        "Africa/Douala",
+        "Africa/El_Aaiun",
+        "Africa/Freetown",
+        "Africa/Gaborone",
+        "Africa/Harare",
+        "Africa/Johannesburg",
+        "Africa/Juba",
+        "Africa/Kampala",
+        "Africa/Khartoum",
+        "Africa/Kigali",
+        "Africa/Kinshasa",
+        "Africa/Lagos",
+        "Africa/Libreville",
+        "Africa/Lome",
+        "Africa/Luanda",
+        "Africa/Lubumbashi",
+        "Africa/Lusaka",
+        "Africa/Malabo",
+        "Africa/Maputo",
+        "Africa/Maseru",
+        "Africa/Mbabane",
+        "Africa/Mogadishu",
+        "Africa/Monrovia",
+        "Africa/Nairobi",
+        "Africa/Ndjamena",
+        "Africa/Niamey",
+        "Africa/Nouakchott",
+        "Africa/Ouagadougou",
+        "Africa/Porto-Novo",
+        "Africa/Sao_Tome",
+        "Africa/Timbuktu",
+        "Africa/Tripoli",
+        "Africa/Tunis",
+        "Africa/Windhoek",
+        "America/Adak",
+        "America/Anchorage",
+        "America/Anguilla",
+        "America/Antigua",
+        "America/Araguaina",
+        "America/Aruba",
+        "America/Asuncion",
+        "America/Atikokan",
+        "America/Atka",
+        "America/Bahia",
+        "America/Bahia_Banderas",
+        "America/Barbados",
+        "America/Belem",
+        "America/Belize",
+        "America/Blanc-Sablon",
+        "America/Boa_Vista",
+        "America/Bogota",
+        "America/Boise",
+        "America/Buenos_Aires",
+        "America/Cambridge_Bay",
+        "America/Campo_Grande",
+        "America/Cancun",
+        "America/Caracas",
+        "America/Catamarca",
+        "America/Cayenne",
+        "America/Cayman",
+        "America/Chicago",
+        "America/Chihuahua",
+        "America/Coral_Harbour",
+        "America/Cordoba",
+        "America/Costa_Rica",
+        "America/Creston",
+        "America/Cuiaba",
+        "America/Curacao",
+        "America/Danmarkshavn",
+        "America/Dawson",
+        "America/Dawson_Creek",
+        "America/Denver",
+        "America/Detroit",
+        "America/Dominica",
+        "America/Edmonton",
+        "America/Eirunepe",
+        "America/El_Salvador",
+        "America/Ensenada",
+        "America/Fort_Nelson",
+        "America/Fort_Wayne",
+        "America/Fortaleza",
+        "America/Glace_Bay",
+        "America/Godthab",
+        "America/Goose_Bay",
+        "America/Grand_Turk",
+        "America/Grenada",
+        "America/Guadeloupe",
+        "America/Guatemala",
+        "America/Guayaquil",
+        "America/Guyana",
+        "America/Halifax",
+        "America/Havana",
+        "America/Hermosillo",
+        "America/Indianapolis",
+        "America/Inuvik",
+        "America/Iqaluit",
+        "America/Jamaica",
+        "America/Jujuy",
+        "America/Juneau",
+        "America/Knox_IN",
+        "America/Kralendijk",
+        "America/La_Paz",
+        "America/Lima",
+        "America/Los_Angeles",
+        "America/Louisville",
+        "America/Lower_Princes",
+        "America/Maceio",
+        "America/Managua",
+        "America/Manaus",
+        "America/Marigot",
+        "America/Martinique",
+        "America/Matamoros",
+        "America/Mazatlan",
+        "America/Mendoza",
+        "America/Menominee",
+        "America/Merida",
+        "America/Metlakatla",
+        "America/Mexico_City",
+        "America/Miquelon",
+        "America/Moncton",
+        "America/Monterrey",
+        "America/Montevideo",
+        "America/Montreal",
+        "America/Montserrat",
+        "America/Nassau",
+        "America/New_York",
+        "America/Nipigon",
+        "America/Nome",
+        "America/Noronha",
+        "America/Ojinaga",
+        "America/Panama",
+        "America/Pangnirtung",
+        "America/Paramaribo",
+        "America/Phoenix",
+        "America/Port_of_Spain",
+        "America/Port-au-Prince",
+        "America/Porto_Acre",
+        "America/Porto_Velho",
+        "America/Puerto_Rico",
+        "America/Punta_Arenas",
+        "America/Rainy_River",
+        "America/Rankin_Inlet",
+        "America/Recife",
+        "America/Regina",
+        "America/Resolute",
+        "America/Rio_Branco",
+        "America/Rosario",
+        "America/Santa_Isabel",
+        "America/Santarem",
+        "America/Santiago",
+        "America/Santo_Domingo",
+        "America/Sao_Paulo",
+        "America/Scoresbysund",
+        "America/Shiprock",
+        "America/Sitka",
+        "America/St_Barthelemy",
+        "America/St_Johns",
+        "America/St_Kitts",
+        "America/St_Lucia",
+        "America/St_Thomas",
+        "America/St_Vincent",
+        "America/Swift_Current",
+        "America/Tegucigalpa",
+        "America/Thule",
+        "America/Thunder_Bay",
+        "America/Tijuana",
+        "America/Toronto",
+        "America/Tortola",
+        "America/Vancouver",
+        "America/Virgin",
+        "America/Whitehorse",
+        "America/Winnipeg",
+        "America/Yakutat",
+        "America/Yellowknife",
+        "Antarctica/Casey",
+        "Antarctica/Davis",
+        "Antarctica/DumontDUrville",
+        "Antarctica/Macquarie",
+        "Antarctica/Mawson",
+        "Antarctica/McMurdo",
+        "Antarctica/Palmer",
+        "Antarctica/Rothera",
+        "Antarctica/South_Pole",
+        "Antarctica/Syowa",
+        "Antarctica/Troll",
+        "Antarctica/Vostok",
+        "Arctic/Longyearbyen",
+        "Asia/Aden",
+        "Asia/Almaty",
+        "Asia/Amman",
+        "Asia/Anadyr",
+        "Asia/Aqtau",
+        "Asia/Aqtobe",
+        "Asia/Ashgabat",
+        "Asia/Ashkhabad",
+        "Asia/Atyrau",
+        "Asia/Baghdad",
+        "Asia/Bahrain",
+        "Asia/Baku",
+        "Asia/Bangkok",
+        "Asia/Barnaul",
+        "Asia/Beirut",
+        "Asia/Bishkek",
+        "Asia/Brunei",
+        "Asia/Calcutta",
+        "Asia/Chita",
+        "Asia/Choibalsan",
+        "Asia/Chongqing",
+        "Asia/Chungking",
+        "Asia/Colombo",
+        "Asia/Dacca",
+        "Asia/Damascus",
+        "Asia/Dhaka",
+        "Asia/Dili",
+        "Asia/Dubai",
+        "Asia/Dushanbe",
+        "Asia/Famagusta",
+        "Asia/Gaza",
+        "Asia/Harbin",
+        "Asia/Hebron",
+        "Asia/Ho_Chi_Minh",
+        "Asia/Hong_Kong",
+        "Asia/Hovd",
+        "Asia/Irkutsk",
+        "Asia/Istanbul",
+        "Asia/Jakarta",
+        "Asia/Jayapura",
+        "Asia/Jerusalem",
+        "Asia/Kabul",
+        "Asia/Kamchatka",
+        "Asia/Karachi",
+        "Asia/Kashgar",
+        "Asia/Kathmandu",
+        "Asia/Katmandu",
+        "Asia/Khandyga",
+        "Asia/Kolkata",
+        "Asia/Krasnoyarsk",
+        "Asia/Kuala_Lumpur",
+        "Asia/Kuching",
+        "Asia/Kuwait",
+        "Asia/Macao",
+        "Asia/Macau",
+        "Asia/Magadan",
+        "Asia/Makassar",
+        "Asia/Manila",
+        "Asia/Muscat",
+        "Asia/Nicosia",
+        "Asia/Novokuznetsk",
+        "Asia/Novosibirsk",
+        "Asia/Omsk",
+        "Asia/Oral",
+        "Asia/Phnom_Penh",
+        "Asia/Pontianak",
+        "Asia/Pyongyang",
+        "Asia/Qatar",
+        "Asia/Qostanay",
+        "Asia/Qyzylorda",
+        "Asia/Rangoon",
+        "Asia/Riyadh",
+        "Asia/Saigon",
+        "Asia/Sakhalin",
+        "Asia/Samarkand",
+        "Asia/Seoul",
+        "Asia/Shanghai",
+        "Asia/Singapore",
+        "Asia/Srednekolymsk",
+        "Asia/Taipei",
+        "Asia/Tashkent",
+        "Asia/Tbilisi",
+        "Asia/Tehran",
+        "Asia/Tel_Aviv",
+        "Asia/Thimbu",
+        "Asia/Thimphu",
+        "Asia/Tokyo",
+        "Asia/Tomsk",
+        "Asia/Ujung_Pandang",
+        "Asia/Ulaanbaatar",
+        "Asia/Ulan_Bator",
+        "Asia/Urumqi",
+        "Asia/Ust-Nera",
+        "Asia/Vientiane",
+        "Asia/Vladivostok",
+        "Asia/Yakutsk",
+        "Asia/Yangon",
+        "Asia/Yekaterinburg",
+        "Asia/Yerevan",
+        "Atlantic/Azores",
+        "Atlantic/Bermuda",
+        "Atlantic/Canary",
+        "Atlantic/Cape_Verde",
+        "Atlantic/Faeroe",
+        "Atlantic/Faroe",
+        "Atlantic/Jan_Mayen",
+        "Atlantic/Madeira",
+        "Atlantic/Reykjavik",
+        "Atlantic/South_Georgia",
+        "Atlantic/St_Helena",
+        "Atlantic/Stanley",
+        "Australia/ACT",
+        "Australia/Adelaide",
+        "Australia/Brisbane",
+        "Australia/Broken_Hill",
+        "Australia/Canberra",
+        "Australia/Currie",
+        "Australia/Darwin",
+        "Australia/Eucla",
+        "Australia/Hobart",
+        "Australia/LHI",
+        "Australia/Lindeman",
+        "Australia/Lord_Howe",
+        "Australia/Melbourne",
+        "Australia/North",
+        "Australia/NSW",
+        "Australia/Perth",
+        "Australia/Queensland",
+        "Australia/South",
+        "Australia/Sydney",
+        "Australia/Tasmania",
+        "Australia/Victoria",
+        "Australia/West",
+        "Australia/Yancowinna",
+        "Brazil/Acre",
+        "Brazil/DeNoronha",
+        "Brazil/East",
+        "Brazil/West",
+        "Canada/Atlantic",
+        "Canada/Central",
+        "Canada/Eastern",
+        "Canada/Mountain",
+        "Canada/Newfoundland",
+        "Canada/Pacific",
+        "Canada/Saskatchewan",
+        "Canada/Yukon",
+        "Chile/Continental",
+        "Chile/EasterIsland",
+        "Etc/GMT",
+        "Etc/GMT-0",
+        "Etc/GMT-1",
+        "Etc/GMT-10",
+        "Etc/GMT-11",
+        "Etc/GMT-12",
+        "Etc/GMT-13",
+        "Etc/GMT-14",
+        "Etc/GMT-2",
+        "Etc/GMT-3",
+        "Etc/GMT-4",
+        "Etc/GMT-5",
+        "Etc/GMT-6",
+        "Etc/GMT-7",
+        "Etc/GMT-8",
+        "Etc/GMT-9",
+        "Etc/GMT+0",
+        "Etc/GMT+1",
+        "Etc/GMT+10",
+        "Etc/GMT+11",
+        "Etc/GMT+12",
+        "Etc/GMT+2",
+        "Etc/GMT+3",
+        "Etc/GMT+4",
+        "Etc/GMT+5",
+        "Etc/GMT+6",
+        "Etc/GMT+7",
+        "Etc/GMT+8",
+        "Etc/GMT+9",
+        "Etc/GMT0",
+        "Etc/Greenwich",
+        "Etc/UCT",
+        "Etc/Universal",
+        "Etc/UTC",
+        "Etc/Zulu",
+        "Europe/Amsterdam",
+        "Europe/Andorra",
+        "Europe/Astrakhan",
+        "Europe/Athens",
+        "Europe/Belfast",
+        "Europe/Belgrade",
+        "Europe/Berlin",
+        "Europe/Bratislava",
+        "Europe/Brussels",
+        "Europe/Bucharest",
+        "Europe/Budapest",
+        "Europe/Busingen",
+        "Europe/Chisinau",
+        "Europe/Copenhagen",
+        "Europe/Dublin",
+        "Europe/Gibraltar",
+        "Europe/Guernsey",
+        "Europe/Helsinki",
+        "Europe/Isle_of_Man",
+        "Europe/Istanbul",
+        "Europe/Jersey",
+        "Europe/Kaliningrad",
+        "Europe/Kiev",
+        "Europe/Kirov",
+        "Europe/Lisbon",
+        "Europe/Ljubljana",
+        "Europe/London",
+        "Europe/Luxembourg",
+        "Europe/Madrid",
+        "Europe/Malta",
+        "Europe/Mariehamn",
+        "Europe/Minsk",
+        "Europe/Monaco",
+        "Europe/Moscow",
+        "Europe/Nicosia",
+        "Europe/Oslo",
+        "Europe/Paris",
+        "Europe/Podgorica",
+        "Europe/Prague",
+        "Europe/Riga",
+        "Europe/Rome",
+        "Europe/Samara",
+        "Europe/San_Marino",
+        "Europe/Sarajevo",
+        "Europe/Saratov",
+        "Europe/Simferopol",
+        "Europe/Skopje",
+        "Europe/Sofia",
+        "Europe/Stockholm",
+        "Europe/Tallinn",
+        "Europe/Tirane",
+        "Europe/Tiraspol",
+        "Europe/Ulyanovsk",
+        "Europe/Uzhgorod",
+        "Europe/Vaduz",
+        "Europe/Vatican",
+        "Europe/Vienna",
+        "Europe/Vilnius",
+        "Europe/Volgograd",
+        "Europe/Warsaw",
+        "Europe/Zagreb",
+        "Europe/Zaporozhye",
+        "Europe/Zurich",
+        "Indian/Antananarivo",
+        "Indian/Chagos",
+        "Indian/Christmas",
+        "Indian/Cocos",
+        "Indian/Comoro",
+        "Indian/Kerguelen",
+        "Indian/Mahe",
+        "Indian/Maldives",
+        "Indian/Mauritius",
+        "Indian/Mayotte",
+        "Indian/Reunion",
+        "Mexico/BajaNorte",
+        "Mexico/BajaSur",
+        "Mexico/General",
+        "Pacific/Apia",
+        "Pacific/Auckland",
+        "Pacific/Bougainville",
+        "Pacific/Chatham",
+        "Pacific/Chuuk",
+        "Pacific/Easter",
+        "Pacific/Efate",
+        "Pacific/Enderbury",
+        "Pacific/Fakaofo",
+        "Pacific/Fiji",
+        "Pacific/Funafuti",
+        "Pacific/Galapagos",
+        "Pacific/Gambier",
+        "Pacific/Guadalcanal",
+        "Pacific/Guam",
+        "Pacific/Honolulu",
+        "Pacific/Johnston",
+        "Pacific/Kiritimati",
+        "Pacific/Kosrae",
+        "Pacific/Kwajalein",
+        "Pacific/Majuro",
+        "Pacific/Marquesas",
+        "Pacific/Midway",
+        "Pacific/Nauru",
+        "Pacific/Niue",
+        "Pacific/Norfolk",
+        "Pacific/Noumea",
+        "Pacific/Pago_Pago",
+        "Pacific/Palau",
+        "Pacific/Pitcairn",
+        "Pacific/Pohnpei",
+        "Pacific/Ponape",
+        "Pacific/Port_Moresby",
+        "Pacific/Rarotonga",
+        "Pacific/Saipan",
+        "Pacific/Samoa",
+        "Pacific/Tahiti",
+        "Pacific/Tarawa",
+        "Pacific/Tongatapu",
+        "Pacific/Truk",
+        "Pacific/Wake",
+        "Pacific/Wallis",
+        "Pacific/Yap",
+        "posix/CET",
+        "posix/CST6CDT",
+        "posix/Cuba",
+        "posix/EET",
+        "posix/Egypt",
+        "posix/Eire",
+        "posix/EST",
+        "posix/EST5EDT",
+        "posix/Factory",
+        "posix/GB",
+        "posix/GB-Eire",
+        "posix/GMT",
+        "posix/GMT-0",
+        "posix/GMT+0",
+        "posix/GMT0",
+        "posix/Greenwich",
+        "posix/Hongkong",
+        "posix/HST",
+        "posix/Iceland",
+        "posix/Iran",
+        "posix/Israel",
+        "posix/Jamaica",
+        "posix/Japan",
+        "posix/Kwajalein",
+        "posix/Libya",
+        "posix/MET",
+        "posix/MST",
+        "posix/MST7MDT",
+        "posix/Navajo",
+        "posix/NZ",
+        "posix/NZ-CHAT",
+        "posix/Poland",
+        "posix/Portugal",
+        "posix/PRC",
+        "posix/PST8PDT",
+        "posix/ROC",
+        "posix/ROK",
+        "posix/Singapore",
+        "posix/Turkey",
+        "posix/UCT",
+        "posix/Universal",
+        "posix/UTC",
+        "posix/W-SU",
+        "posix/WET",
+        "posix/Zulu",
+        "right/CET",
+        "right/CST6CDT",
+        "right/Cuba",
+        "right/EET",
+        "right/Egypt",
+        "right/Eire",
+        "right/EST",
+        "right/EST5EDT",
+        "right/Factory",
+        "right/GB",
+        "right/GB-Eire",
+        "right/GMT",
+        "right/GMT-0",
+        "right/GMT+0",
+        "right/GMT0",
+        "right/Greenwich",
+        "right/Hongkong",
+        "right/HST",
+        "right/Iceland",
+        "right/Iran",
+        "right/Israel",
+        "right/Jamaica",
+        "right/Japan",
+        "right/Kwajalein",
+        "right/Libya",
+        "right/MET",
+        "right/MST",
+        "right/MST7MDT",
+        "right/Navajo",
+        "right/NZ",
+        "right/NZ-CHAT",
+        "right/Poland",
+        "right/Portugal",
+        "right/PRC",
+        "right/PST8PDT",
+        "right/ROC",
+        "right/ROK",
+        "right/Singapore",
+        "right/Turkey",
+        "right/UCT",
+        "right/Universal",
+        "right/UTC",
+        "right/W-SU",
+        "right/WET",
+        "right/Zulu",
+        "SystemV/AST4",
+        "SystemV/AST4ADT",
+        "SystemV/CST6",
+        "SystemV/CST6CDT",
+        "SystemV/EST5",
+        "SystemV/EST5EDT",
+        "SystemV/HST10",
+        "SystemV/MST7",
+        "SystemV/MST7MDT",
+        "SystemV/PST8",
+        "SystemV/PST8PDT",
+        "SystemV/YST9",
+        "SystemV/YST9YDT",
+        "US/Alaska",
+        "US/Aleutian",
+        "US/Arizona",
+        "US/Central",
+        "US/East-Indiana",
+        "US/Eastern",
+        "US/Hawaii",
+        "US/Indiana-Starke",
+        "US/Michigan",
+        "US/Mountain",
+        "US/Pacific",
+        "US/Pacific-New",
+        "US/Samoa"
+    ]
+
+    ListModel {
+        id: locationModel
+    }
+
+    function reloadLocationModel() {
+        locationModel.clear()
+
+        for (var i = 0; i < locationList.length; i++) {
+            locationModel.append({
+                "index": i,
+                "name": locationList[i],
+                "value": locationList[i]
+            })
+        }
+    }
+
+    function findIndexByValue(value) {
+        for (var i = 0; i < locationModel.count; i++) {
+            if (locationModel.get(i).value === value) {
+                return i
+            }
+        }
+
+        return -1
+    }
+
+    function valueAt(row) {
+        if (row < 0 || row >= locationModel.count) {
+            return ""
+        }
+
+        return locationModel.get(row).value
+    }
+
     Component.onCompleted: {
+        qmlCommand("{\"menuID\":\"getSystemPage\"}")
         drawer_bottomBar.open()
         computeHeader()
+        reloadLocationModel()
     }
 
     onCurrentRoleIDSelectedChanged: computeHeader()
@@ -260,6 +977,33 @@ ApplicationWindow {
 //        contentDialog.close()
 //    }
 
+    function setHotspotState(on) {
+        if (curHotspotOn !== on) {
+            curHotspotOn = on
+            hotspotStateChanged(on)
+            curWifiOn = false
+            wifiStateChanged(curWifiOn)
+        }
+
+        if (on && curWifiOn !== false) {
+            curWifiOn = false
+            wifiStateChanged(false)
+        }
+    }
+
+    function setWifiState(on) {
+        if (curWifiOn !== on) {
+            curWifiOn = on
+            wifiStateChanged(on)
+            curHotspotOn = false
+            hotspotStateChanged(curHotspotOn)
+        }
+
+        if (on && curHotspotOn !== false) {
+            curHotspotOn = false
+            hotspotStateChanged(false)
+        }
+    }
 
     function computeHeader() {
         try {
@@ -270,6 +1014,7 @@ ApplicationWindow {
                 name = (it && it.name) ? String(it.name) : ""
             }
             headerText = name ? ("iView — Role " + name) : "iView"
+            console.log("computeHeader idx:", idx)
         } catch (e) {
             console.warn("computeHeader error:", e)
             headerText = "iView"
@@ -490,7 +1235,7 @@ ApplicationWindow {
     function appendRadioData(JsonObject)
     {
         var radioID = parseInt(JsonObject.radioID)
-        // console.log("append JsonObject.rssi",JsonObject.rssi)
+        // console.log("append JsonObject.rssi",JsonObject.frequency)
 
         if (checkRadioList(radioID)){
             if (JsonObject.visible === 1)
@@ -558,9 +1303,11 @@ ApplicationWindow {
 
     function checkTransmitterList(TransmitterID)
     {
+        console.log("checkTransmitterList << countIndex " << TransmitterID)
         var countIndex
         for (countIndex = 0; countIndex < listTransmitter.count; countIndex++){
             var index = listTransmitter.get(countIndex).index
+            console.log("index << " << index << " countIndex << " << countIndex)
             if (TransmitterID === index)
                 return false
         }
@@ -595,6 +1342,7 @@ ApplicationWindow {
     {
         var TransmitterID = parseInt(JsonObject.index)
         var listIndex = checkCurrentTransmitterList(TransmitterID)
+        console.log("updateTransmitterData <<", TransmitterID, " listIndex << ", listIndex, " JsonObject.oid <<", JsonObject.oid, ">>")
         if (listIndex >= 0){
             if(JsonObject.visible === 0){
                 listTransmitter.remove(listIndex)
@@ -629,6 +1377,8 @@ ApplicationWindow {
     }
     function appendTransmitterData(JsonObject){
         var TransmitterID = parseInt(JsonObject.index)
+        console.log("appendTransmitterData TransmitterID index",TransmitterID, JsonObject.index)
+        console.log("appendTransmitterData(JsonObject) <<", TransmitterID, " JsonObject <<", JsonObject, ">>")
         if (checkTransmitterList(TransmitterID)){
             console.log("append TransmitterID",TransmitterID)
             console.log("append receive_enable",JsonObject.receive_enable)
@@ -729,6 +1479,7 @@ ApplicationWindow {
             else
             {
                 console.log("updateRoleData",RoleID,JsonObject.rs232Id1,JsonObject.rs232Id2)
+                console.log("JsonObject =", JSON.stringify(JsonObject))
                 listRole.setProperty(listIndex,"index",RoleID)
                 listRole.setProperty(listIndex,"name",JsonObject.name)
                 listRole.setProperty(listIndex,"txId1",JsonObject.chId1)
@@ -749,42 +1500,111 @@ ApplicationWindow {
                 listRole.setProperty(listIndex,"txId14",JsonObject.chId14)
                 listRole.setProperty(listIndex,"txId15",JsonObject.chId15)
                 listRole.setProperty(listIndex,"txId16",JsonObject.chId16)
+                console.log("[Main] emit roleDataUpdated", RoleID)
+                roleDataUpdated(RoleID)
             }
         }
     }
+
     function updateOidCommand(JsonObject)
     {
         var RoleID = parseInt(JsonObject.id)
         var listIndex = checkCurrentOidCommand(RoleID)
-        if (listIndex >= 0){
-            if (JsonObject.visible === 0)
-            {
+
+        if (listIndex >= 0) {
+            if (JsonObject.visible === 0 || JsonObject.visible === false) {
                 listOidCommand.remove(listIndex)
-            }
-            else{
-                console.log("updateRoleData",RoleID)
-                listOidCommand.setProperty(listIndex,"index",RoleID)
-                listOidCommand.setProperty(listIndex,"name",JsonObject.name)
-                listOidCommand.setProperty(listIndex,"freq",JsonObject.freq)
-                listOidCommand.setProperty(listIndex,"rssi",JsonObject.rssi)
+            } else {
+                var oidFrequency  = getOidFrequency(JsonObject)
+                var oidRssi       = getOidRssi(JsonObject)
+                var oidStatus     = getOidStatus(JsonObject)
+                var oidSqlLevel   = getOidSqlLevel(JsonObject)
+                var snmpCommunity = getSnmpCommunity(JsonObject)
+                var snmpPort      = getSnmpPort(JsonObject)
+                var pollInterval  = getPollInterval(JsonObject)
+
+                console.log("updateOidCommand:", RoleID, JSON.stringify(JsonObject))
+
+                listOidCommand.setProperty(listIndex, "index", RoleID)
+                listOidCommand.setProperty(listIndex, "name", valueOr(JsonObject.name, ""))
+                listOidCommand.setProperty(listIndex, "freq", oidFrequency)          // alias เดิม
+                listOidCommand.setProperty(listIndex, "rssi", oidRssi)               // alias เดิม
+                listOidCommand.setProperty(listIndex, "hasRxRadio", valueOr(JsonObject.hasRxRadio, false))
+                listOidCommand.setProperty(listIndex, "ip", valueOr(JsonObject.ip, ""))
+                listOidCommand.setProperty(listIndex, "oidStatus", oidStatus)
+                listOidCommand.setProperty(listIndex, "oidSqlLevel", oidSqlLevel)
+                listOidCommand.setProperty(listIndex, "snmpCommunity", snmpCommunity)
+                listOidCommand.setProperty(listIndex, "snmpPort", snmpPort)
+                listOidCommand.setProperty(listIndex, "pollInterval", pollInterval)
+                listOidCommand.setProperty(listIndex, "visible", valueOr(JsonObject.visible, true))
+                listOidCommand.setProperty(listIndex, "source", "images/Terminal.png")
+                console.log("[Main] emit oidCommandUpdated", RoleID)
+                oidCommandUpdated(RoleID)
             }
         }
     }
-    function appendOidCommand(JsonObject){
+
+    function valueOr(v, def) {
+        return (v === undefined || v === null) ? def : v
+    }
+
+    function getOidFrequency(obj) {
+        return valueOr(obj.oidFrequency, valueOr(obj.freq, ""))
+    }
+
+    function getOidRssi(obj) {
+        return valueOr(obj.oidRssi, valueOr(obj.rssi, ""))
+    }
+
+    function getOidStatus(obj) {
+        return valueOr(obj.oidStatus, valueOr(obj.oidRadioStatus, ""))
+    }
+
+    function getOidSqlLevel(obj) {
+        return valueOr(obj.oidSqlLevel, valueOr(obj.oidSQLLevel, ""))
+    }
+
+    function getSnmpCommunity(obj) {
+        return valueOr(obj.snmpCommunity, valueOr(obj.community, "public"))
+    }
+
+    function getSnmpPort(obj) {
+        return valueOr(obj.snmpPort, valueOr(obj.port, "161"))
+    }
+
+    function getPollInterval(obj) {
+        return valueOr(obj.pollInterval, valueOr(obj.intervalMs, 2000))
+    }
+
+    function appendOidCommand(JsonObject) {
         var RoleID = parseInt(JsonObject.id)
-        console.log("appendOidCommand::",JSON.stringify(JsonObject))
-        if (checkOidCommand(RoleID)){
-            listOidCommand.append(
-                        {
-                            "index":RoleID,
-                            "name":JsonObject.name,
-                            "freq":JsonObject.freq,
-                            "rssi":JsonObject.rssi,
-                            "source":"images/Terminal.png"
-                        }
-                        )
-        }
-        else{
+        var oidFrequency  = getOidFrequency(JsonObject)
+        var oidRssi       = getOidRssi(JsonObject)
+        var oidStatus     = getOidStatus(JsonObject)
+        var oidSqlLevel   = getOidSqlLevel(JsonObject)
+        var snmpCommunity = getSnmpCommunity(JsonObject)
+        var snmpPort      = getSnmpPort(JsonObject)
+        var pollInterval  = getPollInterval(JsonObject)
+
+        console.log("appendOidCommand::", JSON.stringify(JsonObject))
+
+        if (checkOidCommand(RoleID)) {
+            listOidCommand.append({
+                "index": RoleID,
+                "name": valueOr(JsonObject.name, ""),
+                "freq": oidFrequency,              // alias เดิม
+                "rssi": oidRssi,                   // alias เดิม
+                "hasRxRadio": valueOr(JsonObject.hasRxRadio, false),
+                "ip": valueOr(JsonObject.ip, ""),
+                "oidStatus": oidStatus,
+                "oidSqlLevel": oidSqlLevel,
+                "snmpCommunity": snmpCommunity,
+                "snmpPort": snmpPort,
+                "pollInterval": pollInterval,
+                "visible": valueOr(JsonObject.visible, true),
+                "source": "images/Terminal.png"
+            })
+        } else {
             updateOidCommand(JsonObject)
         }
     }
@@ -795,7 +1615,16 @@ ApplicationWindow {
             console.log("append RoleID",RoleID)
             if (JsonObject.visible === 1)
             {
-                console.log("appendRoleData",RoleID,JsonObject.rs232Id1,JsonObject.rs232Id2)
+                console.log("appendRoleData RoleID =", RoleID)
+                console.log("appendRoleData name =", JsonObject.name)
+                console.log("appendRoleData rs232Id1 =", JsonObject.rs232Id1)
+                console.log("appendRoleData rs232Id2 =", JsonObject.rs232Id2)
+
+                for (var i = 1; i <= 16; i++) {
+                    console.log("appendRoleData chId" + i + " =", JsonObject["chId" + i])
+                }
+
+                console.log("appendRoleData full JsonObject =", JSON.stringify(JsonObject))
                 listRole.append(
                             {
                                 "index":RoleID,
@@ -840,12 +1669,12 @@ ApplicationWindow {
             }
             catch(error)
             {
-                console.error(message)
+                console.error("error->",message)
             }
         }
         if (JsonObject.menuID === "listTransmitter")
         {
-            console.log("listTransmitter",message)
+            console.log("appendTransmitterData listTransmitter",message)
             appendTransmitterData(JsonObject)
         }
         else if (JsonObject.menuID === "listRole")
@@ -956,6 +1785,8 @@ ApplicationWindow {
         else if (JsonObject.menuID === "wifiFound")
         {
             appendWifiScanList(JsonObject)
+            // ถ้ามีผล scan เข้ามา แปลว่า Wi‑Fi manager ทำงานอยู่แล้ว
+            // ช่วยกันกรณี toggle ใน QML ยังเป็นค่าเก่าจาก state default
             // curWifiOn = true
             // console.log("wifiFound:",curWifiOn)
         }
@@ -969,15 +1800,45 @@ ApplicationWindow {
             wifiScanList.clear()
             wificonnectstatus = false
         }
+        // else if (JsonObject.menuID === "offhotspot")
+        // {
+        //     curWifiOn = false
+        //     curHotspotOn = false
+        // }
+        // else if (JsonObject.menuID === "onhotspot")
+        // {
+        //     curWifiOn = false
+        //     curHotspotOn = true
+        // }
+        // else if (JsonObject.menuID === "offWiFi")
+        // {
+        //     curWifiOn = false
+        //     console.log("offWiFi:::",curWifiOn)
+        // }
+        // else if (JsonObject.menuID === "onWiFi")
+        // {
+        //     curWifiOn = true
+        //     console.log("onWiFi:::",curWifiOn)
+        // }
         else if (JsonObject.menuID === "offWiFi")
         {
-            curWifiOn = false
-            console.log("offWiFi:",curWifiOn)
+            setWifiState(false)
+            console.log("offWiFi:::", curWifiOn)
         }
         else if (JsonObject.menuID === "onWiFi")
         {
-            curWifiOn = true
-            console.log("onWiFi:",curWifiOn)
+            setWifiState(true)
+            console.log("onWiFi:::", curWifiOn)
+        }
+        else if (JsonObject.menuID === "offhotspot")
+        {
+            setHotspotState(false)
+            console.log("offHotspot:::", curHotspotOn)
+        }
+        else if (JsonObject.menuID === "onhotspot")
+        {
+            setHotspotState(true)
+            console.log("onHotspot:::", curHotspotOn)
         }
         else if (JsonObject.menuID === "alarmEvent")
         {
@@ -1052,8 +1913,7 @@ ApplicationWindow {
         }
         else if (JsonObject.menuID === "getWarnParm")
         {
-
-            console.log("getWarnParm::",message)
+            console.log("getWarnParm::", message)
 
             var TransmitterID = parseInt(JsonObject.txIndex)
             var listIndex = checkCurrentTransmitterList(TransmitterID)
@@ -1062,27 +1922,116 @@ ApplicationWindow {
                 console.warn("updateThresholds: not found txIndex =", TransmitterID)
                 return
             }
-            // รองรับทั้งรูปแบบ thresholds.* และฟิลด์บน root
+
             var th = JsonObject.thresholds || JsonObject
 
-            var patch = {
-                // แปลงเป็นตัวเลขเสมอ กัน type เป็น string
-                maxWPower: Number(th.devicePowerW ?? th.devicePower),
-                warningWPower: Number(th.lowPowerWarningW ?? th.lowPowerWarning),
-                alertWPower  : Number(th.lowPowerAlertW   ?? th.lowPowerAlert),
-                warningVSWR  : Number(th.vswrWarning),
-                alertVSWR    : Number(th.vswrAlert)
+            function hasKey(obj, key) {
+                return obj && Object.prototype.hasOwnProperty.call(obj, key)
             }
 
-            // ✅ อัปเดตโมเดลอย่างถูกต้อง (หลายค่าสำหรับแถวเดียว)
-            listTransmitter.set(listIndex, patch)
+            function toBool(v) {
+                if (typeof v === "boolean") return v
+                if (typeof v === "number")  return v !== 0
+                if (typeof v === "string") {
+                    var s = v.toLowerCase().trim()
+                    return s === "1" || s === "true" || s === "yes" || s === "on"
+                }
+                return false
+            }
 
-            // ✅ บังคับให้ bindings ที่ใช้ get() re-evaluate
-            // modelRev++
-            transmitterModelUpdated(listIndex)   // << ยิงสัญญาณให้หน้า Edit รู้ตัว
+            function sameValue(a, b) {
+                // กันเคส NaN
+                if (typeof a === "number" && typeof b === "number") {
+                    if (isNaN(a) && isNaN(b)) return true
+                }
+                return a === b
+            }
 
-            // debug
-            console.log("updateThresholds ok @", listIndex, JSON.stringify(patch))
+            var before = listTransmitter.get(listIndex)
+            var patch = {}
+
+            if (hasKey(th, "receive_enable"))
+                patch.receive_enable = Number(th.receive_enable)
+
+            if (hasKey(th, "receive_ipaddress"))
+                patch.receive_ipaddress = String(th.receive_ipaddress)
+
+            if (hasKey(th, "oid"))
+                patch.oid = Number(th.oid)
+
+            if (hasKey(th, "devicePowerW"))
+                patch.maxWPower = Number(th.devicePowerW)
+            else if (hasKey(th, "devicePower"))
+                patch.maxWPower = Number(th.devicePower)
+
+            if (hasKey(th, "lowPowerWarningW"))
+                patch.warningWPower = Number(th.lowPowerWarningW)
+            else if (hasKey(th, "lowPowerWarning"))
+                patch.warningWPower = Number(th.lowPowerWarning)
+
+            if (hasKey(th, "lowPowerAlertW"))
+                patch.alertWPower = Number(th.lowPowerAlertW)
+            else if (hasKey(th, "lowPowerAlert"))
+                patch.alertWPower = Number(th.lowPowerAlert)
+
+            if (hasKey(th, "vswrWarning"))
+                patch.warningVSWR = Number(th.vswrWarning)
+
+            if (hasKey(th, "vswrAlert"))
+                patch.alertVSWR = Number(th.vswrAlert)
+
+            if (hasKey(th, "name"))
+                patch.name = String(th.name)
+
+            if (hasKey(th, "freq"))
+                patch.freq = Number(th.freq)
+
+            // title คำนวณจากค่าที่ "จะเป็นหลัง update"
+            var mergedName = hasKey(patch, "name") ? patch.name : String(before.name ?? "")
+            var mergedFreq = hasKey(patch, "freq") ? patch.freq : Number(before.freq ?? 0)
+            var mergedTitle = mergedFreq > 0
+                            ? mergedName + " " + (mergedFreq / 1e6).toFixed(4) + " MHz"
+                            : mergedName
+
+            patch.title = mergedTitle
+
+            // ===== กรองเฉพาะค่าที่เปลี่ยนจริง =====
+            var changedPatch = {}
+            for (var key in patch) {
+                if (!sameValue(before[key], patch[key])) {
+                    changedPatch[key] = patch[key]
+                }
+            }
+
+            // ไม่มีอะไรเปลี่ยน -> ไม่ต้อง set
+            if (Object.keys(changedPatch).length === 0) {
+                console.log("getWarnParm: no changes, skip update")
+                return
+            }
+
+            console.log("========== BEFORE SET ==========")
+            console.log("listIndex =", listIndex, "txIndex =", TransmitterID)
+            console.log("before =", JSON.stringify(before))
+            console.log("patch =", JSON.stringify(patch))
+            console.log("changedPatch =", JSON.stringify(changedPatch))
+
+            for (var k in changedPatch) {
+                console.log(
+                    "[CHANGED] " + k +
+                    " | old =", before[k],
+                    " | new =", changedPatch[k]
+                )
+            }
+
+            listTransmitter.set(listIndex, changedPatch)
+
+            var after = listTransmitter.get(listIndex)
+            console.log("========== AFTER SET ==========")
+            console.log("after =", JSON.stringify(after))
+
+            transmitterModelUpdated(TransmitterID)
+
+            console.log("updateThresholds ok @", listIndex, JSON.stringify(changedPatch))
         }
         else if (JsonObject.menuID === "ssidNameHotspot")
         {
@@ -1093,9 +2042,37 @@ ApplicationWindow {
             pwdMonitor = JsonObject.pwdMonitor
             console.log("pwdMonitor:",pwdMonitor)
         }
+        else if (JsonObject.menuID === "system") {
+            console.log("qml manage getSystemPage:", message)
+
+            currentNTPServer = JsonObject.ntpServer || ""
+
+            if (JsonObject.location !== undefined &&
+                JsonObject.location !== null &&
+                JsonObject.location !== "" &&
+                JsonObject.location !== "Select location") {
+
+                currentTimeZone = JsonObject.location
+                setLocation(currentTimeZone)
+            }
+
+            updateNTPServer(currentNTPServer)
+        }
+        else if (JsonObject.menuID === "setLocation") {
+            console.log("qml manage setLocation:", message)
+
+            currentTimeZone = JsonObject.location
+            setLocation(currentTimeZone)
+        }
+        else if (JsonObject.menuID === "updateNTPServer") {
+            console.log("qml manage updateNTPServer:", message)
+
+            currentNTPServer = JsonObject.ntpServer
+            updateNTPServer(currentNTPServer)
+        }
         else
         {
-            console.log(message)
+            console.log("qml else << ",message)
         }
     }
 
@@ -1733,7 +2710,7 @@ ApplicationWindow {
         id: listMenuButton
         ListElement {index:1; source: "images/role.png"; name:"Role" }
         ListElement {index:0; source: "images/radioIcon.png"; name:"Power Sensor"  }
-        ListElement {index:2; source: "images/Terminal.png"; name:"Rx Info" }
+        ListElement {index:2; source: "images/Terminal.png"; name:"SNMP Conf" }
         // ListElement {index:3; source: "images/calibration.png"; name:"Calibration" }
         ListElement {index:4; source: "images/network.png"; name:"Network" }
         ListElement {index:5; source: "images/Wifi.png"; name:"Wifi" }
@@ -1742,31 +2719,28 @@ ApplicationWindow {
 
     ListModel {
         id: listOidCommand
-        ListElement {index:0; source: "images/addTerminal.png"; name:"New Receiver"; nameShow:"Disable";freq:"1.1.1.1";rssi:"1.1.1.1";}
+        ListElement {
+            index: 0
+            source: "images/addTerminal.png"
+            name: "New SNMP"
+            nameShow: "Disable"
+            freq: ""
+            rssi: ""
+            hasRxRadio: false
+            ip: ""
+            oidStatus: ""
+            oidSqlLevel: ""
+            snmpCommunity: "public"
+            snmpPort: "161"
+            pollInterval: 2000
+            visible: true
+        }
     }
 
     ListModel
     {
         id: listTransmitter
         ListElement {index:0; warning:false; alert:false; source: "images/newRadio.png"; name:"New Power Sensor"; nameShow:"Disable"; ipaddress:"000.000.000.000";maxWPower:50;warningWPower:50;warningVSWR:1.00;warningRssi:-90;alertWPower:50;alertVSWR:1.00;alertRssi:-90;interval:1;freq:109000000;receive_enable:0;receive_ipaddress:"000.000.000.000";oid:0;}
-        //        ListElement {index:1; source: "images/radioIcon.png"; name:"Transmitter 1"; nameShow:"Transmitter 1"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:2; source: "images/radioIcon.png"; name:"Transmitter 2"; nameShow:"Transmitter 2"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:3; source: "images/radioIcon.png"; name:"Transmitter 3"; nameShow:"Transmitter 3"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:4; source: "images/radioIcon.png"; name:"Transmitter 4"; nameShow:"Transmitter 4"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:5; source: "images/radioIcon.png"; name:"Transmitter 5"; nameShow:"Transmitter 5"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:6; source: "images/radioIcon.png"; name:"Transmitter 6"; nameShow:"Transmitter 6"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:7; source: "images/radioIcon.png"; name:"Transmitter 7"; nameShow:"Transmitter 7"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:8; source: "images/radioIcon.png"; name:"Transmitter 8"; nameShow:"Transmitter 8"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:9; source: "images/radioIcon.png"; name:"Transmitter 9"; nameShow:"Transmitter 9"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:10; source: "images/radioIcon.png"; name:"Transmitter 10"; nameShow:"Transmitter 10"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:11; source: "images/radioIcon.png"; name:"Transmitter 11"; nameShow:"Transmitter 11"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:12; source: "images/radioIcon.png"; name:"Transmitter 12"; nameShow:"Transmitter 12"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:13; source: "images/radioIcon.png"; name:"Transmitter 13"; nameShow:"Transmitter 13"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:14; source: "images/radioIcon.png"; name:"Transmitter 14"; nameShow:"Transmitter 14"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:15; source: "images/radioIcon.png"; name:"Transmitter 15"; nameShow:"Transmitter 15"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:16; source: "images/radioIcon.png"; name:"Transmitter 16"; nameShow:"Transmitter 16"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:17; source: "images/radioIcon.png"; name:"Transmitter 17"; nameShow:"Transmitter 17"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
-        //        ListElement {index:18; source: "images/radioIcon.png"; name:"Transmitter 18"; nameShow:"Transmitter 18"; ipaddress:"000.000.000.000";maxWPower:50;freq:109000000 }
     }
 
     ListModel
@@ -1815,16 +2789,20 @@ ApplicationWindow {
         onCurrentIndexChanged: {
             if (!((currentIndex == 0) || (currentIndex == -1)))
             {
-                stackView.push(listmodel.get(currentIndex).source)
-                stackView.currentItem.objectName=listmodel.get(currentIndex).name
+                if (currentIndex === 14 || currentIndex === 9) {
+                    stackView.push(listmodel.get(currentIndex).source, { appWindow: window })
+                }else {
+                    stackView.push(listmodel.get(currentIndex).source)
+                }
+
+                stackView.currentItem.objectName = listmodel.get(currentIndex).name
                 backButtonImage.source = "images/back.png"
                 drawer_bottomBar.dragMargin = 0
             }
             else if (currentIndex == 0)
             {
-//                drawer_bottomBar.dragMargin = 50
                 stackView.pop(null)
-                stackView.currentItem.objectName="Home"
+                stackView.currentItem.objectName = "Home"
                 backButtonImage.source = "images/ifzlogoWhite.png"
             }
             else

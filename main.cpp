@@ -1,4 +1,4 @@
-#include <QGuiApplication>
+ #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QtWidgets/QApplication>
 #include <QtQuick/QQuickView>
@@ -27,11 +27,11 @@ int main(int argc, char *argv[])
     QFont newFont("Fantasy");
 
     QApplication app(argc, argv);
-    // QLoggingCategory::setFilterRules(QStringLiteral(
-    //     "*.debug=false\n"
-    //     "*.info=false\n"
-    //     "*.warning=false"
-    //     ));
+    QLoggingCategory::setFilterRules(QStringLiteral(
+        "*.debug=false\n"
+        "*.info=false\n"
+        "*.warning=false"
+        ));
     QGuiApplication::setOverrideCursor(QCursor(Qt::BlankCursor));
     //set font of application
     QGuiApplication::setFont(newFont);

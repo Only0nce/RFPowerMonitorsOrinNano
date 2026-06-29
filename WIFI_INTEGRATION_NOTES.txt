@@ -1,0 +1,45 @@
+Wi-Fi integration changes applied
+================================
+
+Goal
+----
+Integrate the safer WiFiManager/WebSocket workflow into this RFPowerMonitorsOrinNano project
+without major QML redesign.
+
+Files changed
+-------------
+1. ChatServer.h
+2. ChatServer.cpp
+3. MainWindow.h
+4. MainWindow.cpp
+5. Function.cpp
+6. WiFiScanList.qml
+
+Main functional changes
+-----------------------
+- Added null/state checks before sending to WiFiManager and HotspotManager sockets.
+- Added MainWindow helper functions:
+  - sendToWiFiManager(...)
+  - sendToHotspotManager(...)
+  - emitClearWifiScanToQml()
+- Fixed routing bug where updateLocalNetwork with phyNetworkName="wlan0"
+  was previously forced into eth0 handling.
+- updateLocalNetwork / updateLocalNetworkWifi now forward configureWifi JSON
+  to WiFiManager service first, with fallback to the old in-app network logic
+  if WiFiManager is not connected.
+- WiFi-related commands now use safe helper sending instead of raw pointer access.
+- WiFiScanList QML no longer flips switch state optimistically before backend reply;
+  it waits for onWiFi/offWiFi from backend so UI stays in sync with the real state.
+- Added a small safe popup animation for the hotspot popup.
+
+Why this helps
+--------------
+- Reduces crash risk from null websocket pointers.
+- Keeps QML and backend state aligned.
+- Makes the existing WiFiManagerWithNMCli service usable with this project
+  without redesigning the Wi-Fi pages.
+
+Notes
+-----
+- I did not run a full build in this environment because qmake is not installed here.
+- The changes were kept minimal on QML and focused on backend routing/robustness.

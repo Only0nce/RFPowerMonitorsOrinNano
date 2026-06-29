@@ -146,3 +146,5 @@ venv/
 # Keep these resource folders tracked. They are required by qml.qrc.
 # Do NOT ignore: images/, png/, fonts/, svgs/, qml.qrc, *.qml, *.cpp, *.h, *.pro
 # ---------------------------------------------------------------------------
+*.txt
+*.md
