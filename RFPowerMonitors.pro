@@ -4,6 +4,38 @@ QT += sql
 CONFIG += c++11 console
 LIBS += -lgpiod -lnetsnmp -lnetsnmpagent -lnetsnmphelpers -pthread
 
+
+# ============================================================
+# Hardware feature selection
+# ============================================================
+# Default build is Ethernet-only.
+# Enable WiFi/Hotspot feature:
+#   qmake RFPowerMonitors.pro CONFIG+=HW_WIFI
+# Enable 5G feature:
+#   qmake RFPowerMonitors.pro CONFIG+=HW_5G
+# Enable both:
+#   qmake RFPowerMonitors.pro CONFIG+=HW_WIFI CONFIG+=HW_5G
+#
+# Notes:
+# - These macros are passed to C++ as IVIEW_HAS_WIFI / IVIEW_HAS_5G.
+# - QML receives the same values through the iviewFeatures context property.
+# - WiFi QML files stay in qml.qrc for safety, but the menu/navigation is hidden
+#   and C++ blocks WiFi commands when HW_WIFI is not enabled.
+# ============================================================
+contains(CONFIG, HW_WIFI) {
+    DEFINES += IVIEW_HAS_WIFI
+    message("Build feature: WiFi/Hotspot enabled")
+} else {
+    message("Build feature: WiFi/Hotspot disabled")
+}
+
+contains(CONFIG, HW_5G) {
+    DEFINES += IVIEW_HAS_5G
+    message("Build feature: 5G enabled")
+} else {
+    message("Build feature: 5G disabled")
+}
+
 # The following define makes your compiler emit warnings if you use
 # any Qt feature that has been marked deprecated (the exact warnings
 # depend on your compiler). Refer to the documentation for the

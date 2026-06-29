@@ -20,6 +20,10 @@ ApplicationWindow {
     height: 600
     title: qsTr("Tabs")
     property string colorPink : "#E91E63"
+    property bool featureWifi: iviewFeatures.wifi === true
+    property bool featureHotspot: iviewFeatures.hotspot === true
+    property bool feature5g: iviewFeatures.cellular5g === true
+
 
     FontLoader { id: k2d; source: "qrc:/fonts/K2D-Light.ttf" }
     FontLoader { id: prompt; source: "qrc:/fonts/Prompt-ThinItalic.ttf" }
@@ -961,7 +965,36 @@ ApplicationWindow {
         return locationModel.get(row).value
     }
 
+    function isWifiPageIndex(pageIndex) {
+        return pageIndex === 14 || pageIndex === 15 || pageIndex === 16
+    }
+
+    function isPageEnabledByFeature(pageIndex) {
+        if (isWifiPageIndex(pageIndex) && !featureWifi) {
+            return false
+        }
+        return true
+    }
+
+    function rebuildConfigMenu() {
+        listMenuButton.clear()
+        listMenuButton.append({"index": 1, "source": "images/role.png", "name": "Role"})
+        listMenuButton.append({"index": 0, "source": "images/radioIcon.png", "name": "Power Sensor"})
+        listMenuButton.append({"index": 2, "source": "images/Terminal.png", "name": "SNMP Conf"})
+        listMenuButton.append({"index": 4, "source": "images/network.png", "name": "Network"})
+
+        if (featureWifi) {
+            listMenuButton.append({"index": 5, "source": "images/Wifi.png", "name": "Wifi"})
+        }
+
+        // 5G feature flag is already exposed to QML for future use.
+        // This archive currently has no 5G page/icon, so no 5G menu is added yet.
+
+        listMenuButton.append({"index": 6, "source": "images/display.png", "name": "Settings"})
+    }
+
     Component.onCompleted: {
+        rebuildConfigMenu()
         qmlCommand("{\"menuID\":\"getSystemPage\"}")
         drawer_bottomBar.open()
         computeHeader()
@@ -2708,13 +2741,6 @@ ApplicationWindow {
     ListModel
     {
         id: listMenuButton
-        ListElement {index:1; source: "images/role.png"; name:"Role" }
-        ListElement {index:0; source: "images/radioIcon.png"; name:"Power Sensor"  }
-        ListElement {index:2; source: "images/Terminal.png"; name:"SNMP Conf" }
-        // ListElement {index:3; source: "images/calibration.png"; name:"Calibration" }
-        ListElement {index:4; source: "images/network.png"; name:"Network" }
-        ListElement {index:5; source: "images/Wifi.png"; name:"Wifi" }
-        ListElement {index:6; source: "images/display.png"; name:"Settings" }
     }
 
     ListModel {
@@ -2789,6 +2815,12 @@ ApplicationWindow {
         onCurrentIndexChanged: {
             if (!((currentIndex == 0) || (currentIndex == -1)))
             {
+                if (!isPageEnabledByFeature(currentIndex)) {
+                    console.warn("Page blocked by hardware feature flag. index=", currentIndex)
+                    currentIndex = 0
+                    return
+                }
+
                 if (currentIndex === 14 || currentIndex === 9) {
                     stackView.push(listmodel.get(currentIndex).source, { appWindow: window })
                 }else {

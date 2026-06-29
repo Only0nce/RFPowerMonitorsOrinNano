@@ -150,8 +150,11 @@ private:
     NetWorkMng *systemAndNetwork;
     ChatServer *chatServer;
     Database *myDatabase;
-    newGPIOClass *BacklightDisplay;
-    newGPIOClass *WifiPin,*Wifiwake,*Wifidis,*Wifiact;
+    newGPIOClass *BacklightDisplay = nullptr;
+    newGPIOClass *WifiPin = nullptr;
+    newGPIOClass *Wifiwake = nullptr;
+    newGPIOClass *Wifidis = nullptr;
+    newGPIOClass *Wifiact = nullptr;
     // GPIOClass *BacklightDisplay;
 
 
@@ -164,6 +167,8 @@ private:
 
     QString currentSsidName;
     // Helper สำหรับส่งข้อความไป service Wi‑Fi / Hotspot แบบปลอดภัย
+    bool hasWifiFeature() const;
+    bool has5gFeature() const;
     bool sendToWiFiManager(const QString &message);
     bool sendToHotspotManager(const QString &message);
     void emitClearWifiScanToQml();

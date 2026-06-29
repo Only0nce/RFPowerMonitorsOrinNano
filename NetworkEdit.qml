@@ -12,8 +12,8 @@ Item {
 
     property bool eth0EditLocalAddressConf: false
 
-    property bool isHotspot: comboBox.currentIndex === 2
-    property bool isNtp: comboBox.currentIndex === 3
+    property bool isHotspot: selectedNetworkKey() === "hotspot"
+    property bool isNtp: selectedNetworkKey() === "ntp"
 
     property int eth0LocalIPAddress0: 0
     property int eth0LocalIPAddress1: 0
@@ -126,7 +126,72 @@ Item {
     property string interfaceName: ""
 
     property int myNetworkIndex: 0
-    property var myNetworkModel: [ "LAN", "Wifi", "Hotspot Wifi", "NTP"]
+    property var myNetworkModel: buildNetworkModel()
+
+    function hasWifiFeature() {
+        return appWindow && appWindow.featureWifi === true
+    }
+
+    function hasHotspotFeature() {
+        return appWindow && appWindow.featureHotspot === true
+    }
+
+    function buildNetworkModel() {
+        var model = [ "LAN" ]
+
+        if (hasWifiFeature()) {
+            model.push("Wifi")
+        }
+
+        if (hasHotspotFeature()) {
+            model.push("Hotspot Wifi")
+        }
+
+        model.push("NTP")
+        return model
+    }
+
+    function networkNameToKey(name) {
+        if (name === "LAN") return "eth0"
+        if (name === "Wifi") return "wlan0"
+        if (name === "Hotspot Wifi") return "hotspot"
+        if (name === "NTP") return "ntp"
+        return "eth0"
+    }
+
+    function selectedNetworkName() {
+        if (!myNetworkModel || myNetworkModel.length <= 0) return "LAN"
+
+        var idx = 0
+        try {
+            idx = comboBox.currentIndex
+        } catch (error) {
+            idx = myNetworkIndex
+        }
+
+        if (idx < 0 || idx >= myNetworkModel.length) idx = 0
+        return myNetworkModel[idx]
+    }
+
+    function selectedNetworkKey() {
+        return networkNameToKey(selectedNetworkName())
+    }
+
+    function normalizedNetworkIndex(requestedIndex) {
+        if (!myNetworkModel || myNetworkModel.length <= 0) return 0
+
+        // Old database/UI index mapping:
+        // 0=LAN, 1=Wifi, 2=Hotspot Wifi, 3=NTP.
+        // When WiFi is disabled, map old NTP index 3 to the new NTP position.
+        if (!hasWifiFeature() && !hasHotspotFeature()) {
+            if (requestedIndex === 3) return myNetworkModel.length - 1
+            return 0
+        }
+
+        if (requestedIndex < 0) return 0
+        if (requestedIndex >= myNetworkModel.length) return myNetworkModel.length - 1
+        return requestedIndex
+    }
 
     // ============================================================
     // NTP UI SIZE CONFIG
@@ -317,6 +382,7 @@ Item {
         }
     }
 
+
     function parseIpParts(ip) {
         var p = String(ip).split(".")
 
@@ -496,7 +562,7 @@ Item {
                                     id: comboBox
                                     font.pointSize: 14
                                     model: myNetworkModel
-                                    currentIndex: myNetworkIndex
+                                    currentIndex: normalizedNetworkIndex(myNetworkIndex)
                                     font.family: uiFamily
 
                                     function getNameInModel(i) {
@@ -618,7 +684,7 @@ Item {
                                         console.log("currentIndex =", currentIndex)
                                         console.log("myNetworkModel value =", selectedValue)
 
-                                        if(currentIndex === 0){
+                                        if(selectedNetworkKey() === "eth0"){
 
                                             console.log("onCurrentIndexChanged currentIndex == 0")
 
@@ -683,7 +749,7 @@ Item {
                                             eth0SecDNS2.value = eth0LocalSecDNS2
                                             eth0SecDNS3.value = eth0LocalSecDNS3
                                         }
-                                        else if(currentIndex === 1){
+                                        else if(selectedNetworkKey() === "wlan0"){
 
                                             console.log("onCurrentIndexChanged currentIndex == 1")
                                             eth0EditLocalAddressConf = wlan0dhcpMethod
@@ -747,7 +813,7 @@ Item {
                                             eth0SecDNS2.value = wlan0LocalSecDNS2
                                             eth0SecDNS3.value = wlan0LocalSecDNS3
                                         }
-                                        else if(currentIndex === 2){
+                                        else if(selectedNetworkKey() === "hotspot"){
 
                                             eth0EditLocalAddressConf = hotspotdhcpMethod
 
@@ -811,7 +877,7 @@ Item {
 
                                             interfaceName = "Hotspot"
                                         }
-                                        else if(currentIndex === 3){
+                                        else if(selectedNetworkKey() === "ntp"){
                                             console.log("onCurrentIndexChanged currentIndex == 3")
                                             label4.text = "NTP"
                                             interfaceName = "NTP"
@@ -2080,6 +2146,9 @@ Item {
 
 
     Component.onCompleted: {
+
+        myNetworkModel = buildNetworkModel()
+        comboBox.currentIndex = normalizedNetworkIndex(myNetworkIndex)
 
         console.log("NetworkEdit Component.onCompleted")
         console.log("NetworkEdit appWindow =", appWindow)

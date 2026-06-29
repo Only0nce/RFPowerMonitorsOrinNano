@@ -3,6 +3,24 @@
 #include <cstdlib>
 using namespace std;
 
+bool MainWindow::hasWifiFeature() const
+{
+#ifdef IVIEW_HAS_WIFI
+    return true;
+#else
+    return false;
+#endif
+}
+
+bool MainWindow::has5gFeature() const
+{
+#ifdef IVIEW_HAS_5G
+    return true;
+#else
+    return false;
+#endif
+}
+
 MainWindow::MainWindow(QObject *parent) : QObject(parent)
 {
     system("update-locale LC_TIME=POSIX");
@@ -38,10 +56,13 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     getSNMP = new QTimer();
 
     BacklightDisplay = new newGPIOClass(DISPLAYOFFPIN);
+
+#ifdef IVIEW_HAS_WIFI
     WifiPin = new newGPIOClass(WIFI);
     Wifiwake = new newGPIOClass(WIFI_WAKE);
     Wifidis = new newGPIOClass(WIFI_DIS);
     Wifiact = new newGPIOClass(WIFI_ACT);
+#endif
 
     myDatabase = new Database("RFPowerMonitors","userData","Ifz8zean6868**","localhost",this);
 
@@ -49,30 +70,36 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     if(!BacklightDisplay->requestOutput()){
         qWarning() << "BacklightDisplay requestOutput fails!";
     }
-    if(!WifiPin->requestOutput()){
+
+#ifdef IVIEW_HAS_WIFI
+    if(WifiPin && !WifiPin->requestOutput()){
         qWarning() << "WifiPin requestOutput fails!";
     }
-    if(!Wifiwake->requestOutput()){
+    if(Wifiwake && !Wifiwake->requestOutput()){
         qWarning() << "Wifiwake requestOutput fails!";
     }
-    if(!Wifidis->requestOutput()){
+    if(Wifidis && !Wifidis->requestOutput()){
         qWarning() << "Wifidis requestOutput fails!";
     }
-    if(!Wifiact->requestOutput()){
+    if(Wifiact && !Wifiact->requestOutput()){
         qWarning() << "Wifiact requestOutput fails!";
     }
+#endif
 
     // QThread::msleep(500);
     BacklightDisplay->setValue(1);
-    WifiPin->setValue(0);
-    Wifiwake->setValue(0);
-    Wifidis->setValue(0);
-    Wifiact->setValue(0);
+
+#ifdef IVIEW_HAS_WIFI
+    if (WifiPin) WifiPin->setValue(0);
+    if (Wifiwake) Wifiwake->setValue(0);
+    if (Wifidis) Wifidis->setValue(0);
+    if (Wifiact) Wifiact->setValue(0);
     QThread::msleep(500);
-    WifiPin->setValue(1);
-    Wifiwake->setValue(1);
-    Wifidis->setValue(1);
-    Wifiact->setValue(1);
+    if (WifiPin) WifiPin->setValue(1);
+    if (Wifiwake) Wifiwake->setValue(1);
+    if (Wifidis) Wifidis->setValue(1);
+    if (Wifiact) Wifiact->setValue(1);
+#endif
 
     testDataLoggerTimer->start(5000);
     connect(testDataLoggerTimer,SIGNAL(timeout()),this,SLOT(timerProcess()));
@@ -151,7 +178,9 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     connect(this,&MainWindow::deleteNetworkSelectionSignal,myDatabase,&Database::deleteNetworkSelection);
 
     //network
+#ifdef IVIEW_HAS_WIFI
     connect(systemAndNetwork,SIGNAL(wifiAddress(phyNetwork)),this,SLOT(wifiAddressSlot(phyNetwork)));
+#endif
 
     //qtimer
     connect(setTimeHWClock, SIGNAL(timeout()), this, SLOT(setTimeHWClockSlot()));
@@ -197,7 +226,9 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     // emit updateNetworkSignal(1,"eth0","off",eth0.ipaddress,eth0.subnet,eth0.gateway,"","");
 
     //  system("systemctl restart WiFiManagerWithNMCli.service");
+#ifdef IVIEW_HAS_WIFI
     turnOffWifi->start(10000);
+#endif
     getIndexTimer->start(1000);
 
     // QThread::msleep(500);
@@ -298,6 +329,11 @@ void MainWindow::initTransmitteVal(int txIndex, int maxFwdPowerWatt, int alertFw
 
 bool MainWindow::sendToWiFiManager(const QString &message)
 {
+#ifndef IVIEW_HAS_WIFI
+    qWarning() << "WiFi command ignored because this build has WiFi disabled:" << message;
+    return false;
+#endif
+
     if (chatServer == nullptr || chatServer->WiFiManagerSocketClients == Q_NULLPTR) {
         qWarning() << "WiFiManager socket is null, cannot send:" << message;
         return false;
@@ -314,6 +350,11 @@ bool MainWindow::sendToWiFiManager(const QString &message)
 
 bool MainWindow::sendToHotspotManager(const QString &message)
 {
+#ifndef IVIEW_HAS_WIFI
+    qWarning() << "Hotspot command ignored because this build has WiFi disabled:" << message;
+    return false;
+#endif
+
     if (chatServer == nullptr || chatServer->HotspotManagerSocketClients == Q_NULLPTR) {
         qWarning() << "HotspotManager socket is null, cannot send:" << message;
         return false;
@@ -842,20 +883,22 @@ void MainWindow::getNetworkPage(QWebSocket *webSender)
                           .arg(dhcpmethodInt).arg(eth0.ipaddress).arg(eth0.subnet).arg(eth0.gateway).arg(eth0.pridns).arg(eth0.secdns).arg(eth0.macAddress).arg("eth0").arg(ntpServer);
     webSender->sendTextMessage(message);
 
-    dhcpmethodInt = 0;
-    message = "";
-    if (wlan0.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
-    message = QString("{\"menuID\":\"network\", \"dhcpmethod\":%1, \"ipaddress\":\"%2\", \"subnet\":\"%3\", \"gateway\":\"%4\", \"pridns\":\"%5\", \"secdns\":\"%6\", \"macAddress\":\"%7\", \"phyNetworkName\":\"%8\", \"ntpServer\":\"%9\"}")
-                  .arg(dhcpmethodInt).arg(wlan0.ipaddress).arg(wlan0.subnet).arg(wlan0.gateway).arg(wlan0.pridns).arg(wlan0.secdns).arg(wlan0.macAddress).arg("wlan0").arg(ntpServer);
-    webSender->sendTextMessage(message);
+    if (hasWifiFeature()) {
+        dhcpmethodInt = 0;
+        message = "";
+        if (wlan0.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
+        message = QString("{\"menuID\":\"network\", \"dhcpmethod\":%1, \"ipaddress\":\"%2\", \"subnet\":\"%3\", \"gateway\":\"%4\", \"pridns\":\"%5\", \"secdns\":\"%6\", \"macAddress\":\"%7\", \"phyNetworkName\":\"%8\", \"ntpServer\":\"%9\"}")
+                      .arg(dhcpmethodInt).arg(wlan0.ipaddress).arg(wlan0.subnet).arg(wlan0.gateway).arg(wlan0.pridns).arg(wlan0.secdns).arg(wlan0.macAddress).arg("wlan0").arg(ntpServer);
+        webSender->sendTextMessage(message);
 
-    dhcpmethodInt = 0;
-    message = "";
-    if (Hotspot.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
-    message = QString("{\"menuID\":\"network\", \"dhcpmethod\":%1, \"ipaddress\":\"%2\", \"subnet\":\"%3\", \"gateway\":\"%4\", \"pridns\":\"%5\", \"secdns\":\"%6\", \"macAddress\":\"%7\", \"phyNetworkName\":\"%8\", \"ntpServer\":\"%9\", \"ssid\":\"%10\", \"pwd\":\"%11\"}")
-                  .arg(dhcpmethodInt).arg(Hotspot.ipaddress).arg(Hotspot.subnet).arg(Hotspot.gateway).arg(Hotspot.pridns).arg(Hotspot.secdns).arg(Hotspot.macAddress).arg("Hotspot").arg(ntpServer).arg(ssidNameHotspot).arg(pwdHotspot);
-    qDebug() << "Hotspot message" << message;
-    webSender->sendTextMessage(message);
+        dhcpmethodInt = 0;
+        message = "";
+        if (Hotspot.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
+        message = QString("{\"menuID\":\"network\", \"dhcpmethod\":%1, \"ipaddress\":\"%2\", \"subnet\":\"%3\", \"gateway\":\"%4\", \"pridns\":\"%5\", \"secdns\":\"%6\", \"macAddress\":\"%7\", \"phyNetworkName\":\"%8\", \"ntpServer\":\"%9\", \"ssid\":\"%10\", \"pwd\":\"%11\"}")
+                      .arg(dhcpmethodInt).arg(Hotspot.ipaddress).arg(Hotspot.subnet).arg(Hotspot.gateway).arg(Hotspot.pridns).arg(Hotspot.secdns).arg(Hotspot.macAddress).arg("Hotspot").arg(ntpServer).arg(ssidNameHotspot).arg(pwdHotspot);
+        qDebug() << "Hotspot message" << message;
+        webSender->sendTextMessage(message);
+    }
 }
 void MainWindow::getThruLan(QWebSocket *webSender)
 {
@@ -2606,6 +2649,11 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         qDebug() << "updateLocalNetwork::" << qmlJson;
 
         if (phyNetworkName == "wlan0") {
+            if (!hasWifiFeature()) {
+                qWarning() << "updateLocalNetwork wlan0 ignored: WiFi disabled by build";
+                return;
+            }
+
             // ฝั่ง Wi‑FiManager ใช้ menuID configureWifi โดยตรง
             QJsonObject obj;
             obj.insert("menuID", "configureWifi");
@@ -2630,6 +2678,11 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
     }
     else if (getCommand == ("updateLocalNetworkHotspot"))
     {
+        if (!hasWifiFeature()) {
+            qWarning() << "updateLocalNetworkHotspot ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
+
         quint8 dhcpmethod =  QString(QJsonValue(command["dhcpmethod"]).toString()).contains("true");
         QString ipaddress =  QJsonValue(command["ipaddress"]).toString();
         QString subnet =  QJsonValue(command["subnet"]).toString();
@@ -2667,6 +2720,11 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
     }
     else if (getCommand == ("updateLocalNetworkWifi"))
     {
+        if (!hasWifiFeature()) {
+            qWarning() << "updateLocalNetworkWifi ignored: WiFi disabled by build";
+            return;
+        }
+
         quint8 dhcpmethod = QString(QJsonValue(command["dhcpmethod"]).toString()).contains("true");
         QString ipaddress = QJsonValue(command["ipaddress"]).toString();
         QString subnet = QJsonValue(command["subnet"]).toString();
@@ -2700,13 +2758,15 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         dhcpmethodInt = 0;
 
 
-        if (wlan0.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
-        updateNetworkInfo(dhcpmethodInt,wlan0.ipaddress,wlan0.subnet,wlan0.gateway,wlan0.pridns,wlan0.secdns,"",wlan0.macAddress,"wlan0");
-        qDebug() << "getNetworkInfo wlan0";
+        if (hasWifiFeature()) {
+            if (wlan0.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
+            updateNetworkInfo(dhcpmethodInt,wlan0.ipaddress,wlan0.subnet,wlan0.gateway,wlan0.pridns,wlan0.secdns,"",wlan0.macAddress,"wlan0");
+            qDebug() << "getNetworkInfo wlan0";
 
-        if (Hotspot.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
-        updateNetworkInfo(dhcpmethodInt,Hotspot.ipaddress,Hotspot.subnet,Hotspot.gateway,Hotspot.pridns,Hotspot.secdns,"",Hotspot.macAddress,"Hotspot");
-        qDebug() << "getNetworkInfo Hotspot";
+            if (Hotspot.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
+            updateNetworkInfo(dhcpmethodInt,Hotspot.ipaddress,Hotspot.subnet,Hotspot.gateway,Hotspot.pridns,Hotspot.secdns,"",Hotspot.macAddress,"Hotspot");
+            qDebug() << "getNetworkInfo Hotspot";
+        }
     }
     else if (getCommand == ("CalibrationEdit.ApplyCal"))
     {
@@ -2780,19 +2840,35 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         myDatabase->updateLogoutTimer(i);
     }
     else if(getCommand == ("wifiFound")){
+        if (!hasWifiFeature()) {
+            qWarning() << "wifiFound ignored: WiFi disabled by build";
+            return;
+        }
         // qDebug() << "C++ wifiFound::" << qmlJson;
         emit cppCommand(qmlJson);
     }
     else if(getCommand == ("hotspotFound")){
+        if (!hasWifiFeature()) {
+            qWarning() << "hotspotFound ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         qDebug() << "C++ hotspotFound::" << qmlJson;
         emit cppCommand(qmlJson);
     }
     else if ((getCommand == "selectNetwork") || (getCommand == "clearScan") || (getCommand == "disconnectwifi") || (getCommand == "forgotwifi") || (getCommand == "wifiToggle") || (getCommand == "getWiFiPage")){
+        if (!hasWifiFeature()) {
+            qWarning() << "WiFi command ignored: WiFi disabled by build:" << getCommand;
+            return;
+        }
         sendToWiFiManager(qmlJson);
         emit cppCommand(qmlJson);
         // qDebug() << "C++ WiFi getCommand" << qmlJson;
     }
     else if(getCommand == ("ssidName")){
+        if (!hasWifiFeature()) {
+            qWarning() << "ssidName ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         qDebug() << "C++ ssidName::" << qmlJson;
         currentSsidName = QJsonValue(command["ssidName"]).toString();
         int select;
@@ -2805,16 +2881,28 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         systemAndNetwork->currentSsidName = currentSsidName;
     }
     else if((getCommand == "onwifi")){
+        if (!hasWifiFeature()) {
+            qWarning() << "onwifi ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         // ไม่ toggle state ใน QML ทันที ให้รอ backend ตอบกลับด้วย onWiFi/offWiFi
         qDebug() << "onwifi qmlJson:" << qmlJson;
         sendToWiFiManager(qmlJson);
     }
     else if((getCommand == "offwifi")){
+        if (!hasWifiFeature()) {
+            qWarning() << "offwifi ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         qDebug() << "offwifi qmlJson:" << qmlJson;
         sendToWiFiManager(qmlJson);
         emitClearWifiScanToQml();
     }
     else if(getCommand == "offHotspot"){
+        if (!hasWifiFeature()) {
+            qWarning() << "offHotspot ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         sendToHotspotManager(qmlJson);
         QJsonObject obj;
         obj.insert("menuID", "offwifi");
@@ -2823,6 +2911,10 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         emitClearWifiScanToQml();
     }
     else if(getCommand == "onHotspot"){
+        if (!hasWifiFeature()) {
+            qWarning() << "onHotspot ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         sendToHotspotManager(qmlJson);
         QJsonObject obj;
         obj.insert("menuID", "offwifi");
@@ -2831,6 +2923,10 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         emitClearWifiScanToQml();
     }
     else if(getCommand == "offhotspot"){
+        if (!hasWifiFeature()) {
+            qWarning() << "offhotspot ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         // qDebug() << "offhotspot" << qmlJson;
         cppCommand(qmlJson);
         // QJsonObject obj;
@@ -2840,6 +2936,10 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         // emitClearWifiScanToQml();
     }
     else if(getCommand == "onhotspot"){
+        if (!hasWifiFeature()) {
+            qWarning() << "onhotspot ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         // qDebug() << "onhotspot" << qmlJson;
         cppCommand(qmlJson);
         // QJsonObject obj;
@@ -2849,6 +2949,10 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         // emitClearWifiScanToQml();
     }
     else if(getCommand == "onWiFi"){
+        if (!hasWifiFeature()) {
+            qWarning() << "onWiFi ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         // emitClearWifiScanToQml();
         cppCommand(qmlJson);
         // QJsonObject obj;
@@ -2857,6 +2961,10 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         // sendToHotspotManager(msg);
     }
     else if(getCommand == "offWiFi"){
+        if (!hasWifiFeature()) {
+            qWarning() << "offWiFi ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         // emitClearWifiScanToQml();
         cppCommand(qmlJson);
         // QJsonObject obj;
@@ -2874,6 +2982,10 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         myDatabase->updatePwdMonitor(newPassword);
     }
     else if(getCommand == "HotspotManagerSocketClients"){
+        if (!hasWifiFeature()) {
+            qWarning() << "HotspotManagerSocketClients ignored: WiFi/Hotspot disabled by build";
+            return;
+        }
         // system("systemctl stop HotspotManager.service");
         systemAndNetwork->getAddress("eth0");
 

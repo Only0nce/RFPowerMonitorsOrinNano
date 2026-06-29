@@ -5,6 +5,7 @@
 #include <QtCore/QDir>
 #include <QtQml/QQmlContext>
 #include <QtQml/QQmlEngine>
+#include <QVariantMap>
 #include "MainWindow.h"
 #include "mouseeventspy.h"
 #include "screencapture.h"
@@ -37,6 +38,22 @@ int main(int argc, char *argv[])
     QGuiApplication::setFont(newFont);
 
     QQmlApplicationEngine engine;
+
+    QVariantMap iviewFeatures;
+#ifdef IVIEW_HAS_WIFI
+    iviewFeatures.insert("wifi", true);
+    iviewFeatures.insert("hotspot", true);
+#else
+    iviewFeatures.insert("wifi", false);
+    iviewFeatures.insert("hotspot", false);
+#endif
+
+#ifdef IVIEW_HAS_5G
+    iviewFeatures.insert("cellular5g", true);
+#else
+    iviewFeatures.insert("cellular5g", false);
+#endif
+    engine.rootContext()->setContextProperty("iviewFeatures", iviewFeatures);
 
     ImageProvider *imageProvider = new ImageProvider();
 
