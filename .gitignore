@@ -148,3 +148,21 @@ venv/
 # ---------------------------------------------------------------------------
 *.txt
 *.md
+# Qt / qmake generated files
+build/
+build-*/
+*.o
+moc_*.cpp
+moc_*.o
+qrc_*.cpp
+qrc_*.o
+ui_*.h
+Makefile
+*.pro.user
+*.pro.user.*
+.qmake.stash
+.qtc_clangd/
+compile_commands.json
+
+# Local binary
+RFPowerMonitors
