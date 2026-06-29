@@ -9,59 +9,93 @@ Item {
     property real row: 8
     property real column: 1
 
+    property int formFieldHeight: 40
+    property int formFieldFontPx: 22
+    property int formFieldTopPadding: 14
+    property int formFieldBottomPadding: 2
+    property color formTextColor: "#ffffff"
+    property color formPlaceholderColor: "#66ffffff"
+    property color formUnderlineColor: "#66ffffff"
+
     id: addSNMPPage
     Material.theme: Material.Dark
     Material.accent: "#E91E63"
     property real snmpID: 0
 
     Component.onCompleted: {
-        if (currentSNMPIDsettingup == 0)
-        {
-            element.text = "New Receiver"
-            profileName.text = ""
-            profileName.placeholderText = "Profile Name"
-            oidFrequency.text = ""
-            oidFrequency.placeholderText = "OID Frequency"
-            oidRSSI.text = ""
-            oidRSSI.placeholderText = "OID RSSI"
-            removeSNMP.opacity = 0
-            removeSNMP.enabled = false   // <--- ปิดการใช้งานปุ่ม
-            snmpID = currentSNMPIDsettingup
-        }
-        else
-        {
+        if (currentSNMPIDsettingup === 0) {
+            clearForm()
+        } else {
             var currentSNMPIndex = checkCurrentOidCommand(currentSNMPIDsettingup)
-            element.text = "Edit Receiver"
-            profileName.text            = listOidCommand.get(currentSNMPIndex).name
-            oidFrequency.text       = listOidCommand.get(currentSNMPIndex).freq
-            oidRSSI.text       = listOidCommand.get(currentSNMPIndex).rssi
-            removeSNMP.opacity = 0.8
-            removeSNMP.enabled = true   // <--- ปิดการใช้งานปุ่ม
-            snmpID = currentSNMPIDsettingup
+            loadForm(currentSNMPIndex)
         }
     }
 
-    // onSnmpIDChanged: {
-    //     if (currentSNMPIDsettingup == 0)
-    //     {
-    //         profileName.text = ""
-    //         profileName.placeholderText = "Profile Name"
-    //         oidFrequency.text = ""
-    //         oidFrequency.placeholderText = "OID Frequency"
-    //         oidRSSI.text = ""
-    //         oidRSSI.placeholderText = "OID RSSI"
-    //         snmpID = currentSNMPIDsettingup
-    //     }
-    //     else
-    //     {
-    //         var currentSNMPIndex = checkCurrentOidCommand(currentSNMPIDsettingup)
-    //         element.text = "Edit SNMP"
-    //         // profileName.text            = listOidCommand.get(currentSNMPIndex).name
-    //         // oidFrequency.text       = listOidCommand.get(currentSNMPIndex).freq
-    //         // oidRSSI.text       = listOidCommand.get(currentSNMPIndex).rssi
-    //         // snmpID = currentSNMPIDsettingup
-    //     }
-    // }
+    onSnmpIDChanged: {
+        if (snmpID === 0) {
+            clearForm()
+        } else {
+            var idx = checkCurrentOidCommand(snmpID)
+            loadForm(idx)
+        }
+    }
+
+    Connections {
+        target: window
+        enabled: window !== null
+
+        function onOidCommandUpdated(updatedSnmpId) {
+            console.log("[SNMPAddEdit] onOidCommandUpdated", updatedSnmpId,
+                        "currentSNMPIDsettingup =", currentSNMPIDsettingup,
+                        "snmpID =", snmpID)
+
+            if (Number(updatedSnmpId) === Number(currentSNMPIDsettingup) ||
+                Number(updatedSnmpId) === Number(snmpID)) {
+                var idx = checkCurrentOidCommand(updatedSnmpId)
+                loadForm(idx)
+            }
+        }
+    }
+
+    function clearForm() {
+        element.text = "New SNMP"
+
+        profileName.text = ""
+        community.text = "public"
+        portId.text = "161"
+        intervalId.text = "2000"
+        oidFrequency.text = ""
+        oidRSSI.text = ""
+        statusId.text = ""
+        sqlId.text = ""
+
+        removeSNMP.opacity = 0
+        removeSNMP.enabled = false
+        snmpID = 0
+    }
+
+    function loadForm(index) {
+        if (index < 0)
+            return
+
+        var item = listOidCommand.get(index)
+
+        element.text = "Edit SNMP"
+        profileName.text = item.name !== undefined ? item.name : ""
+        community.text = item.snmpCommunity !== undefined ? item.snmpCommunity : "public"
+        portId.text = item.snmpPort !== undefined ? item.snmpPort : "161"
+        intervalId.text = item.pollInterval !== undefined ? item.pollInterval : "2000"
+        oidFrequency.text = item.oidFrequency !== undefined ? item.oidFrequency :
+                            (item.freq !== undefined ? item.freq : "")
+        oidRSSI.text = item.oidRssi !== undefined ? item.oidRssi :
+                       (item.rssi !== undefined ? item.rssi : "")
+        statusId.text = item.oidStatus !== undefined ? item.oidStatus : ""
+        sqlId.text = item.oidSqlLevel !== undefined ? item.oidSqlLevel : ""
+
+        removeSNMP.opacity = 0.8
+        removeSNMP.enabled = true
+        snmpID = item.index
+    }
 
     function showAlert(message) {
         alertText.text = message
@@ -176,13 +210,7 @@ Item {
                 removeTransmitterDialog.close()
                 currentSNMPIDsettingup = 0
                 // transmitterData = ""
-                profileName.text = ""
-                profileName.placeholderText = "Profile Name"
-                oidRSSI.text = ""
-                oidRSSI.placeholderText = "OID RSSI"
-                // transmitterID = currentSNMPIDsettingup
-                oidFrequency.text = ""
-                oidFrequency.placeholderText = "OID Frequency"
+                clearForm()
             }
         }
     }
@@ -216,34 +244,25 @@ Item {
                     width: (gridView.width/column)*0.95
                     anchors.centerIn: parent
                     iconName: name
-                    buttonID: index
+                    buttonID: model.index
                     freqVal: freq
                     rssiVal: rssi
+                    radioStatus:oidStatus
+                    sqlLevel:oidSqlLevel
+                    community: snmpCommunity
+                    port: snmpPort
+                    interval: pollInterval
                     backButtonImage.source: source
                     setfocus: buttonID==currentSNMPIDsettingup
                     button.onClicked: {
                         currentSNMPIDsettingup = buttonID
-                        // console.log("iconName:",iconName, " freqVal:",freqVal, " rssiVal:",rssiVal, " buttonID:", buttonID)
-                        if (currentSNMPIDsettingup != 0){
-                            element.text = "Edit Receiver"
-                            profileName.text            = iconName
-                            oidFrequency.text       = freqVal
-                            oidRSSI.text       = rssiVal
-                            // removeSNMP.visible = true
-                            removeSNMP.opacity = 0.8
-                            removeSNMP.enabled = true   // <--- ปิดการใช้งานปุ่ม
+
+                        if (currentSNMPIDsettingup !== 0) {
+                            var currentSNMPIndex = checkCurrentOidCommand(currentSNMPIDsettingup)
+                            loadForm(currentSNMPIndex)
+                        } else {
+                            clearForm()
                         }
-                        else
-                        {
-                            element.text = "New Receiver"
-                            profileName.text            = ""
-                            oidFrequency.text       = ""
-                            oidRSSI.text       = ""
-                            // removeSNMP.visible = false
-                            removeSNMP.opacity = 0
-                            removeSNMP.enabled = false   // <--- ปิดการใช้งานปุ่ม
-                        }
-                        snmpID = currentSNMPIDsettingup
                     }
                 }
             }
@@ -253,300 +272,463 @@ Item {
 
     Rectangle {
         id: rectangle1
-        width: parent.width*0.7
-        height: parent.height*1.1
-        // color: "#00040404"
-        color: "#cc26282b"
+        width: parent.width * 0.7
+        height: parent.height
         anchors.right: parent.right
+        color: "#cc26282b"
+        clip: true
 
-        RowLayout {
-            id: rowLayout1
+        ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: 0
-            anchors.rightMargin: 0
-            anchors.topMargin: -48
-            anchors.bottomMargin: 48
-            RowLayout {
-                id: rowLayout2
-                x: 0
-                y: 0
-                Layout.margins: 15
-                ColumnLayout {
-                    id: columnLayout3
-                    Text {
-                        color: "#ccffffff"
-                        text: qsTr("Name")
-                        font.family: uiFamily
-                        font.pixelSize: 16
-                        horizontalAlignment: Text.AlignLeft
-                        verticalAlignment: Text.AlignVCenter
-                        Layout.preferredHeight: 50
+            anchors.margins: 16
+            spacing: 12
+
+            Text {
+                id: element
+                text: "New SNMP"
+                color: "#ccffffff"
+                font.family: uiFamily
+                font.pixelSize: 24
+                font.bold: true
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                Layout.fillWidth: true
+                Layout.preferredHeight: 36
+            }
+
+            GridLayout {
+                columnSpacing: 12
+                columns: 4
+                rowSpacing: 12
+                Layout.fillWidth: true
+
+                Text {
+                    text: qsTr("Name")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredWidth: 70
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: profileName
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "Profile Name"
+                    placeholderTextColor: formPlaceholderColor
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
                     }
-
-                    Text {
-                        visible: false
-                        color: "#ccffffff"
-                        text: qsTr("IPAddress")
-                        font.family: uiFamily
-                        font.pixelSize: 16
-                        horizontalAlignment: Text.AlignLeft
-                        verticalAlignment: Text.AlignVCenter
-                        Layout.preferredHeight: 50
-                    }
-
-                    Text {
-                        color: "#ccffffff"
-                        text: qsTr("Frequency")
-                        font.family: uiFamily
-                        font.pixelSize: 16
-                        horizontalAlignment: Text.AlignLeft
-                        verticalAlignment: Text.AlignVCenter
-                        Layout.preferredHeight: 50
-                    }
-
-
-                    Text {
-                        color: "#ccffffff"
-                        text: qsTr("RSSI")
-                        font.family: uiFamily
-                        font.pixelSize: 16
-                        horizontalAlignment: Text.AlignLeft
-                        verticalAlignment: Text.AlignVCenter
-                        Layout.preferredHeight: 50
-                    }
-
-                    Text {
-                        opacity: 0
-                        visible: true
-                        color: "#ccffffff"
-                        text: qsTr("IPAddress")
-                        font.family: uiFamily
-                        font.pixelSize: 16
-                        horizontalAlignment: Text.AlignLeft
-                        verticalAlignment: Text.AlignVCenter
-                        Layout.preferredHeight: 50
-                    }
-
                 }
 
-                ColumnLayout {
-                    id: columnLayout
-                    Text {
-                        id: element
-                        color: "#ccffffff"
-                        text: "New SNMP"
-                        font.family: uiFamily
-                        font.pixelSize: 24
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        Layout.rightMargin: 50
-                        font.bold: true
-                        Layout.preferredHeight: 50
-                        Layout.fillWidth: true
+                Text {
+                    text: qsTr("Community")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredWidth: 90
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: community
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "Community"
+                    placeholderTextColor: formPlaceholderColor
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
+                    }
+                }
+
+                Text {
+                    text: qsTr("Port")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: portId
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "Port"
+                    placeholderTextColor: formPlaceholderColor
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
+                    }
+                }
+
+                Text {
+                    text: qsTr("Interval")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: intervalId
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "Interval"
+                    placeholderTextColor: formPlaceholderColor
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
+                    }
+                }
+            }
+
+            GridLayout {
+                columns: 2
+                columnSpacing: 12
+                rowSpacing: 10
+                Layout.fillWidth: true
+
+                Text {
+                    text: qsTr("OID Frequency")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredWidth: 140
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: oidFrequency
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "OID Frequency"
+                    placeholderTextColor: formPlaceholderColor
+                    inputMethodHints: Qt.ImhPreferLowercase | Qt.ImhNoAutoUppercase
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
+                    }
+                }
+
+                Text {
+                    text: qsTr("OID RSSI")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: oidRSSI
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "OID RSSI"
+                    placeholderTextColor: formPlaceholderColor
+                    inputMethodHints: Qt.ImhPreferLowercase | Qt.ImhNoAutoUppercase
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
+                    }
+                }
+
+                Text {
+                    text: qsTr("OID Radio Status")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: statusId
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "OID Radio Status"
+                    placeholderTextColor: formPlaceholderColor
+                    inputMethodHints: Qt.ImhPreferLowercase | Qt.ImhNoAutoUppercase
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
+                    }
+                }
+
+                Text {
+                    text: qsTr("OID SQL Level")
+                    color: "#ccffffff"
+                    font.family: uiFamily
+                    font.pixelSize: 16
+                    verticalAlignment: Text.AlignVCenter
+                    Layout.preferredHeight: formFieldHeight
+                }
+                TextField {
+                    id: sqlId
+                    opacity: 0.8
+                    font.family: uiFamily
+                    font.pixelSize: formFieldFontPx
+                    color: formTextColor
+                    placeholderText: "OID SQL Level"
+                    placeholderTextColor: formPlaceholderColor
+                    inputMethodHints: Qt.ImhPreferLowercase | Qt.ImhNoAutoUppercase
+                    leftPadding: 0
+                    rightPadding: 0
+                    topPadding: formFieldTopPadding
+                    bottomPadding: formFieldBottomPadding
+                    renderType: Text.NativeRendering
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: formFieldHeight
+                    background: Rectangle {
+                        color: "transparent"
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: formUnderlineColor
+                        }
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillHeight: true
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 50
+                spacing: 10
+
+                ToolButton {
+                    id: backToTransmitterConf
+                    opacity: 0.8
+                    font.family: uiFamily
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 50
+
+                    onClicked: {
+                        stackView.pop()
+                        listView.currentIndex -= 1
                     }
 
-                    TextField {
-                        id: profileName
-                        opacity: 0.8
-                        font.family: uiFamily
-                        placeholderText: "Profile Name"
-                        // onAccepted: { transmitterType.popup.visible = true }
-                        font.pointSize: 16
-                        Layout.preferredWidth: 350
-                        Layout.preferredHeight: 50
-                        Layout.fillWidth: true
-                    }
+                    contentItem: Rectangle {
+                        color: "#cc26282b"
+                        radius: height * 0.05
+                        anchors.fill: parent
 
-
-                    TextField {
-                        id: ipaddress
-                        opacity: 0.8
-                        font.family: uiFamily
-                        visible: false
-                        placeholderText: "IPAddres"
-                        inputMethodHints: Qt.ImhDigitsOnly
-                        font.pointSize: 16
-                        Layout.preferredWidth: 350
-                        Layout.preferredHeight: 50
-                        Layout.fillWidth: true
-                    }
-
-                    TextField {
-                        id: oidFrequency
-                        opacity: 0.8
-                        font.family: uiFamily
-                        placeholderText: "OID Frequency"
-                        // inputMethodHints: Qt.ImhDigitsOnly
-                        // ปิด auto uppercase / auto capital letter
-                        inputMethodHints: Qt.ImhPreferLowercase | Qt.ImhNoAutoUppercase
-                        font.pointSize: 16
-                        Layout.preferredWidth: 350
-                        Layout.preferredHeight: 50
-                        Layout.fillWidth: true
-                    }
-
-
-
-                    TextField {
-                        id: oidRSSI
-                        opacity: 0.8
-                        font.family: uiFamily
-                        placeholderText: "OID RSSI"
-                        // inputMethodHints: Qt.ImhDigitsOnly
-                        // ปิด auto uppercase / auto capital letter
-                        inputMethodHints: Qt.ImhPreferLowercase | Qt.ImhNoAutoUppercase
-                        font.pointSize: 16
-                        Layout.preferredWidth: 350
-                        Layout.preferredHeight: 50
-                        Layout.fillWidth: true
-                    }
-
-
-
-                    RowLayout {
-                        id: rowLayout
-                        ToolButton {
-                            id: backToTransmitterConf
-                            opacity: 0.8
+                        Label {
+                            text: qsTr("BACK")
                             font.family: uiFamily
-                            onClicked: {
-                                stackView.pop()
-                                listView.currentIndex -= 1
-                            }
-                            contentItem: Rectangle {
-                                id: rectangle2
-                                color: "#cc26282b"
-                                radius: height*0.05
-                                anchors.fill: parent
-                                Label {
-                                    id: label12
-                                    text: qsTr("Back")
-                                    font.family: uiFamily
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.top: parent.top
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    font.pointSize: 16
-                                    font.capitalization: Font.AllUppercase
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                }
-                            }
-                            Layout.preferredWidth: 80
-                            Layout.preferredHeight: 55
-                            Layout.fillWidth: true
-                            Layout.fillHeight: false
+                            anchors.centerIn: parent
+                            font.pointSize: 16
+                            font.capitalization: Font.AllUppercase
+                        }
+                    }
+                }
+
+                ToolButton {
+                    id: saveToSNMPConf
+                    opacity: 0.8
+                    font.family: uiFamily
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 50
+
+                    onClicked: {
+                        if (profileName.text === "") {
+                            showAlert("Profile name is invalid!")
+                            return
+                        } else if (profileName.text.length > 50) {
+                            showAlert("profileName maximum length is 50 characters!")
+                            return
+                        } else if (oidFrequency.text === "") {
+                            showAlert("Frequency command is invalid!")
+                            return
+                        } else if (oidFrequency.text.length > 100) {
+                            showAlert("oidFrequency maximum length is 100 characters!")
+                            return
+                        } else if (oidRSSI.text.length > 100) {
+                            showAlert("oidRSSI maximum length is 100 characters!")
+                            return
                         }
 
-                        ToolButton {
-                            id: saveToSNMPConf
-                            opacity: 0.8
+                        var menuID = (snmpID === 0) ? "addSNMP" : "updateSNMP"
+
+                        var SNMPDataObject = {
+                            menuID: menuID,
+                            snmpID: parseInt(snmpID),
+                            name: profileName.text,
+                            community: community.text,
+                            port: portId.text,
+                            intervalMs: parseInt(intervalId.text),
+                            oidFrequency: oidFrequency.text,
+                            oidRSSI: oidRSSI.text,
+                            oidRadioStatus: statusId.text,
+                            oidSQLLevel: sqlId.text
+                        }
+
+                        var SNMPData = JSON.stringify(SNMPDataObject)
+                        console.log("SNMPData:", SNMPData)
+                        qmlCommand(SNMPData)
+
+                        currentSNMPIDsettingup = 0
+                        clearForm()
+                        listView.currentIndex -= 1
+                    }
+
+                    contentItem: Rectangle {
+                        color: "#cc26282b"
+                        radius: height * 0.05
+                        anchors.fill: parent
+
+                        Label {
+                            text: qsTr("SAVE")
                             font.family: uiFamily
-                            onClicked: {
-                                // console.log("profileName",profileName.text," oidFrequency",oidFrequency.text," oidRSSI", oidRSSI.text, " snmpID:",snmpID)
-                                if(profileName.text === ""){
-                                    showAlert("Profile name is invalid!")
-                                }
-                                else if(profileName.length > 50){
-                                    showAlert("profileName maximum length is 50 characters!")
-                                }
-                                else if(oidFrequency.text === ""){
-                                    showAlert("Frequency command is invalid!")
-                                }
-                                else if(oidFrequency.length > 50){
-                                    showAlert("oidFrequency maximum length is 50 characters!")
-                                }
-                                else if(oidRSSI.text === ""){
-                                    // showAlert("RSSI command is invalid!")
-                                }
-                                else if(oidRSSI.length > 50){
-                                    showAlert("oidRSSI maximum length is 50 characters!")
-                                }
-
-                                var menuID = "";
-
-                                if(snmpID == 0){
-                                    menuID = "addSNMP";
-                                }
-                                else{
-                                    menuID = "updateSNMP";
-                                }
-
-                                var SNMPDataObject = {
-                                    menuID: menuID,
-                                    snmpID: parseInt(snmpID),
-                                    profileName: profileName.text,
-                                    oidFrequency: oidFrequency.text,  // ✅ สำหรับ ComboBox
-                                    oidRSSI: oidRSSI.text
-                                };
-                                var SNMPData = JSON.stringify(SNMPDataObject);
-                                console.log("SNMPData:",SNMPData)
-                                qmlCommand(SNMPData)
-
-                                currentSNMPIDsettingup = 0
-                                profileName.text = ""
-                                oidFrequency.text = ""
-                                oidRSSI.text = ""
-                                snmpID = currentSNMPIDsettingup
-                                listView.currentIndex -= 1
-                            }
-                            contentItem: Rectangle {
-                                id: rectangle3
-                                color: "#cc26282b"
-                                radius: height*0.05
-                                anchors.fill: parent
-                                Label {
-                                    id: label13
-                                    text: qsTr("SAVE")
-                                    font.family: uiFamily
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.top: parent.top
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    font.pointSize: 16
-                                    font.capitalization: Font.AllUppercase
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                }
-                            }
-                            Layout.preferredWidth: 80
-                            Layout.preferredHeight: 55
-                            Layout.fillWidth: true
-                            Layout.fillHeight: false
+                            anchors.centerIn: parent
+                            font.pointSize: 16
+                            font.capitalization: Font.AllUppercase
                         }
                     }
+                }
+            }
 
+            ToolButton {
+                id: removeSNMP
+                opacity: enabled ? 0.8 : 0.35
+                visible: true
+                enabled: false
+                font.family: uiFamily
+                Layout.fillWidth: true
+                Layout.preferredHeight: 50
 
+                onClicked: {
+                    removeTransmitterDialog.open()
+                }
 
-                    ToolButton {
-                        id: removeSNMP
-                        opacity: 0.8
-                        visible: true
-                        enabled: false   // <--- ปิดการใช้งานปุ่ม
+                contentItem: Rectangle {
+                    color: "#cc26282b"
+                    radius: height * 0.05
+                    anchors.fill: parent
+
+                    Label {
+                        text: qsTr("REMOVE")
                         font.family: uiFamily
-                        onClicked: { removeTransmitterDialog.open() }
-                        contentItem: Rectangle {
-                            color: "#cc26282b"
-                            radius: height*0.05
-                            anchors.fill: parent
-                            Label {
-                                text: qsTr("REMOVE")
-                                font.family: uiFamily
-                                anchors.fill: parent
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                font.pointSize: 16
-                                font.capitalization: Font.AllUppercase
-                            }
-                        }
-                        Layout.preferredHeight: 55
-                        Layout.fillWidth: true
-                        Layout.fillHeight: false
+                        anchors.centerIn: parent
+                        font.pointSize: 16
+                        font.capitalization: Font.AllUppercase
                     }
-
-
                 }
             }
         }
-        
     }
+
 
 }

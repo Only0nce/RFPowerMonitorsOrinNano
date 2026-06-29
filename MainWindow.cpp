@@ -11,8 +11,8 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     system("mkdir -p /etc/RFPowerMonitor/");
     system("systemctl daemon-reload");
     // system("rmmod r8188eu rtl8xxxu 88x2bu > /dev/null 2>&1 &");
-    system("systemctl stop iComSerialController1.service");
-    system("systemctl stop iComSerialController2.service");
+    // system("systemctl stop iComSerialController1.service");
+    // system("systemctl stop iComSerialController2.service");
     system("sh /usr/local/bin/noblank.sh");
     testDataLoggerTimer = new QTimer(this);
     getCurrentDateTime = new QTimer(this);
@@ -91,6 +91,7 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     connect(chatServer,SIGNAL(getNetworkPage(QWebSocket *)),this,SLOT(getNetworkPage(QWebSocket *)));
     connect(chatServer,SIGNAL(getSystemPage(QWebSocket *)),this,SLOT(getSystemPage(QWebSocket *)));
     connect(chatServer,SIGNAL(getThruLan(QWebSocket *)),this,SLOT(getThruLan(QWebSocket *)));
+    connect(chatServer,SIGNAL(getOid(QWebSocket *)),this,SLOT(getOid(QWebSocket *)));
     connect(chatServer,SIGNAL(getRole(QWebSocket *)),this,SLOT(getRole(QWebSocket *)));
     connect(chatServer,SIGNAL(updateFirmware()),this,SLOT(updateFirmware()));
     connect(chatServer,SIGNAL(updateTransmitter(QString)),this,SLOT(cppSubmitTextFiled(QString)));
@@ -113,11 +114,12 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     connect(myDatabase, &Database::networkSelectionSignal,this, &MainWindow::networkSelectionSlot);
     connect(myDatabase, &Database::pwdMonitorSignal,this, &MainWindow::pwdMonitorSlot);
     connect(myDatabase, &Database::logoutTimeSignal,this, &MainWindow::logoutTimeSignal);
+    connect(myDatabase,&Database::initTransmitteVal,this, &MainWindow::initTransmitteVal);
 
     //this
-    connect(this,SIGNAL(deleteOidCommandById(int)),myDatabase,SLOT(deleteOidCommandById(int)));
-    connect(this,SIGNAL(insertOidCommand(int, QString , QString, QString)),myDatabase,SLOT(insertOidCommand(int, QString, QString, QString)));
-    connect(this,SIGNAL(updateOidCommand(int, QString , QString, QString)),myDatabase,SLOT(updateOidCommand(int, QString, QString, QString)));
+    connect(this,&MainWindow::deleteOidCommandById,myDatabase,&Database::deleteOidCommandById);
+    connect(this,&MainWindow::insertOidCommand,myDatabase,&Database::insertOidCommand);
+    connect(this,&MainWindow::updateOidCommand,myDatabase,&Database::updateOidCommand);
 
     connect(this,&MainWindow::updateRoleSignal,myDatabase,&Database::updateRole);
     connect(this,&MainWindow::insertRoleSignal,myDatabase,&Database::insertRole);
@@ -171,6 +173,7 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     myDatabase->insertLogoutTimer(0);
     myDatabase->selectOidCommands();
     myDatabase->selectConfigTables();
+    myDatabase->selectTransmitter();
 
     // QString ip, gw, prefix;
     // systemAndNetwork->getNetworkInfo("eth0",ip,gw,prefix);
@@ -193,7 +196,7 @@ MainWindow::MainWindow(QObject *parent) : QObject(parent)
     // eth0.secdns = "";
     // emit updateNetworkSignal(1,"eth0","off",eth0.ipaddress,eth0.subnet,eth0.gateway,"","");
 
-    system("systemctl restart WiFiManagerWithNMCli.service");
+    //  system("systemctl restart WiFiManagerWithNMCli.service");
     turnOffWifi->start(10000);
     getIndexTimer->start(1000);
 
@@ -226,6 +229,112 @@ MainWindow::~MainWindow() {
     //    delete server;
 }
 
+void MainWindow::initTransmitteVal(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid){
+    bool found = false;
+
+    Q_FOREACH(transmitter *tx, view_transmitter_list)
+    {
+        if (!tx)
+            continue;
+
+        if (txIndex == tx->txIndex)
+        {
+            found = true;
+
+            // อัปเดตค่าที่มาจาก database / config
+            tx->maxFwdPowerWatt   = maxFwdPowerWatt;
+            tx->alertPowerWatt    = alertFwdPowerWatt;
+            tx->warningPowerWatt  = warningFwdPowerWatt;
+            tx->alertRssi         = alertRssi;
+            tx->warningRssi       = warningRssi;
+            tx->interval          = interval;
+            tx->alertVSWR         = alertVSWR;
+            tx->warningVSWR       = warningVSWR;
+            tx->stationName       = stationName;
+            tx->frequency         = frequency;
+            tx->ipAddress         = ipAddress;
+            tx->receive_enable    = receive_enable;
+            tx->receive_ipaddress = receive_ipaddress;
+            tx->oid               = oid;
+
+            // ถ้าต้องการ realtime info ก็ส่งได้
+            sendAllTransmitterInfoToQml(tx->txIndex);
+            QJsonObject param;
+            param.insert("menuID", "getWarnParm");
+            param.insert("name", tx->stationName);
+            param.insert("freq", tx->frequency);
+            param.insert("txIndex", tx->txIndex);
+            const QString message =
+                QString::fromUtf8(QJsonDocument(param).toJson(QJsonDocument::Compact));
+
+            emit cppCommand(message);
+
+            // อัปเดต QML model / form
+            sendAllTransmitterToQml(tx->txIndex);
+
+            // emit updateTransmitterSignal(tx->txIndex,
+            //                              tx->maxFwdPowerWatt,
+            //                              tx->alertPowerWatt,
+            //                              tx->warningPowerWatt,
+            //                              tx->alertRssi,
+            //                              tx->warningRssi,
+            //                              tx->interval,
+            //                              tx->alertVSWR,
+            //                              tx->warningVSWR,
+            //                              tx->stationName,
+            //                              tx->frequency,
+            //                              tx->ipAddress,
+            //                              tx->receive_enable,
+            //                              tx->receive_ipaddress,
+            //                              tx->oid);
+            break;
+        }
+    }
+
+    if (!found) {
+        qWarning() << "initTransmitteVal: txIndex not found =" << txIndex;
+    }
+}
+
+bool MainWindow::sendToWiFiManager(const QString &message)
+{
+    if (chatServer == nullptr || chatServer->WiFiManagerSocketClients == Q_NULLPTR) {
+        qWarning() << "WiFiManager socket is null, cannot send:" << message;
+        return false;
+    }
+
+    if (chatServer->WiFiManagerSocketClients->state() != QAbstractSocket::ConnectedState) {
+        qWarning() << "WiFiManager socket is not connected, cannot send:" << message;
+        return false;
+    }
+
+    chatServer->WiFiManagerSocketClients->sendTextMessage(message);
+    return true;
+}
+
+bool MainWindow::sendToHotspotManager(const QString &message)
+{
+    if (chatServer == nullptr || chatServer->HotspotManagerSocketClients == Q_NULLPTR) {
+        qWarning() << "HotspotManager socket is null, cannot send:" << message;
+        return false;
+    }
+
+    if (chatServer->HotspotManagerSocketClients->state() != QAbstractSocket::ConnectedState) {
+        qWarning() << "HotspotManager socket is not connected, cannot send:" << message;
+        return false;
+    }
+
+    chatServer->HotspotManagerSocketClients->sendTextMessage(message);
+    return true;
+}
+
+void MainWindow::emitClearWifiScanToQml()
+{
+    QJsonObject obj;
+    obj.insert("menuID", "clearScan");
+    emit cppCommand(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
+}
+
 void MainWindow::connected(QString ip){
     qDebug() << "connected ip:" << ip << " dev.ip size" << dev.ip.size();
 
@@ -252,6 +361,8 @@ void MainWindow::connected(QString ip){
         Param.insert("all_device", dev.all_device);
         Param.insert("connect", dev.connect);
         Param.insert("disconnect", dev.disconnect);
+        qDebug() << "currentRoleSelected:" << currentRoleSelected << " role_list.at(currentRoleSelected)->name" << getRoleNameById(currentRoleSelected);
+        Param.insert("roleName", getRoleNameById(currentRoleSelected));
         jsonDoc.setObject(Param);
         QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
         qDebug() << "view_update_Page: dev.all_devicev=" << dev.all_device << " dev.connect=" << dev.connect << " dev.disconnect=" << dev.disconnect;
@@ -283,6 +394,8 @@ void MainWindow::connected(QString ip){
                 Param.insert("all_device", dev.all_device);
                 Param.insert("connect", dev.connect);
                 Param.insert("disconnect", dev.disconnect);
+                qDebug() << "currentRoleSelected:" << currentRoleSelected << " role_list.at(currentRoleSelected)->name" << getRoleNameById(currentRoleSelected);
+                Param.insert("roleName", getRoleNameById(currentRoleSelected));
                 jsonDoc.setObject(Param);
                 QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
                 qDebug() << "view_update_Page: dev.all_devicev=" << dev.all_device << " dev.connect=" << dev.connect << " dev.disconnect=" << dev.disconnect;
@@ -300,6 +413,8 @@ void MainWindow::connectedServer(QWebSocket *newClient){
     Param.insert("all_device", dev.all_device);
     Param.insert("connect", dev.connect);
     Param.insert("disconnect", dev.disconnect);
+    qDebug() << "currentRoleSelected:" << currentRoleSelected << " role_list.at(currentRoleSelected)->name" << getRoleNameById(currentRoleSelected);
+    Param.insert("roleName", getRoleNameById(currentRoleSelected));
     jsonDoc.setObject(Param);
     QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
     qDebug() << "view_update_Page:" << message;
@@ -326,52 +441,61 @@ void MainWindow::appendOidList(QList<OidCommand> data){
     oidList = data;
 }
 
-void MainWindow::deleteOidCommand(OidCommand data, int id){
-    for (OidCommand &item : oidList) {
-        if (item.id == id) {
-            item.visible = data.visible;
-            QJsonDocument jsonDoc;
+// mainwindow.cpp
+void MainWindow::deleteOidCommand(OidCommand data, int id)
+{
+    for (auto it = oidList.begin(); it != oidList.end(); ++it) {
+        if (it->id == id) {
             QJsonObject Param;
-            Param.insert("menuID", "listOidCommand");
-            Param.insert("id", item.id);
-            Param.insert("freq", item.freq);
-            Param.insert("name", item.name);
-            Param.insert("rssi", item.rssi);
-            Param.insert("visible", item.visible);
-            jsonDoc.setObject(Param);
-            QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
+            Param.insert("menuID",       "listOidCommand");
+            Param.insert("id",           it->id);
+            Param.insert("name",         it->name);
+            Param.insert("hasRxRadio",   it->hasRxRadio);
+            Param.insert("ip",           it->ip);
+            Param.insert("oidFrequency", it->oidFrequency);
+            Param.insert("oidRssi",      it->oidRssi);
+            Param.insert("oidStatus",    it->oidStatus);
+            Param.insert("oidSqlLevel",  it->oidSqlLevel);
+            Param.insert("snmpCommunity", it->snmpCommunity);
+            Param.insert("snmpPort",      it->snmpPort);
+            Param.insert("pollInterval",  it->pollInterval);
+            Param.insert("visible",      data.visible);
+
+            QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact);
+            qDebug() << "deleteOidCommand::" << message;
             emit cppCommand(message);
             chatServer->broadcastMessage(message);
+
+            if (!data.visible) {
+                it = oidList.erase(it);
+            }
             break;
         }
     }
-
-    // Q_FOREACH(OidCommand oid, oidList)
-    // {
-
-    //     QJsonDocument jsonDoc;
-    //     QJsonObject Param;
-    //     Param.insert("menuID", "listOidCommand");
-    //     Param.insert("id", oid.id);
-    //     Param.insert("freq", oid.freq);
-    //     Param.insert("name", oid.name);
-    //     Param.insert("rssi", oid.rssi);
-    //     Param.insert("visible", oid.visible);
-    //     jsonDoc.setObject(Param);
-    //     QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-    //     emit cppCommand(message);
-    //     chatServer->broadcastMessage(message);
-    // }
 }
 
-void MainWindow::updateDataSlot(OidCommand data, int id){
+// mainwindow.cpp
+void MainWindow::updateDataSlot(OidCommand data, int id)
+{
     for (OidCommand &item : oidList) {
         if (item.id == id) {
-            item.name = data.name;
-            item.freq = data.freq;
-            item.rssi = data.rssi;
-            qDebug() << "item" << item.name << item.freq << item.rssi;
-            qDebug() << "data" << data.name << data.freq << data.rssi;
+            item.name          = data.name;
+            item.hasRxRadio    = data.hasRxRadio;
+            item.ip            = data.ip;
+            item.oidFrequency  = data.oidFrequency;
+            item.oidRssi       = data.oidRssi;
+            item.oidStatus     = data.oidStatus;
+            item.oidSqlLevel   = data.oidSqlLevel;
+            item.snmpCommunity = data.snmpCommunity;
+            item.snmpPort      = data.snmpPort;
+            item.pollInterval  = data.pollInterval;
+
+            qDebug() << "item" << item.name << item.ip << item.oidFrequency
+                     << item.oidRssi << item.oidStatus << item.oidSqlLevel
+                     << item.snmpCommunity << item.snmpPort << item.pollInterval;
+            qDebug() << "data" << data.name << data.ip << data.oidFrequency
+                     << data.oidRssi << data.oidStatus << data.oidSqlLevel
+                     << data.snmpCommunity << data.snmpPort << data.pollInterval;
             break;
         }
     }
@@ -391,6 +515,19 @@ void MainWindow::timerProcess()
 {
     Q_FOREACH(transmitter *tx, view_transmitter_list)
     {
+        if (!tx)
+            continue;
+
+        if (!tx->visible)
+        {
+            tx->insertDataLogger = false;
+            tx->insertLineSeries = false;
+            continue;
+        }
+
+        if (!tx->socketClient)
+            continue;
+
         if (tx->socketClient->isConnected == false)
         {
             // qDebug()<<"timerProcess:" << tx->ipAddress << " tx->socketClient->isConnected" << tx->socketClient->isConnected;
@@ -403,6 +540,9 @@ void MainWindow::timerProcess()
         {
             if ((QDateTime::currentDateTime().toSecsSinceEpoch() - tx->lastMessage.toSecsSinceEpoch()) >  tx->timeout)
             {
+                if(tx->disconnectInsertLocked){
+                    continue;
+                }
                 tx->connectionStatus = false;
                 // state_online = false;
                 tx->change_state(tx->connectionStatus);
@@ -421,7 +561,8 @@ void MainWindow::timerProcess()
                 tx->log_fwdPowerWatt = 0;
                 tx->log_rwdPowerWatt = 0;
                 tx->insertDataLogger = true;
-                qDebug() << "(QDateTime::currentDateTime().toSecsSinceEpoch() - tx->lastMessage.toSecsSinceEpoch()) >  tx->timeout";
+                tx->disconnectInsertLocked = true;
+                qWarning() << "1 timerProcess tx->insertDataLogger -->" << tx->insertDataLogger;
                 tx->log_dateStart = tx->endLog.toString("yyyy-MM-dd");
                 tx->log_timeStart = tx->endLog.toString("hh-mm-ss");
                 sendAllTransmitterInfoToQml(tx->txIndex);
@@ -441,7 +582,7 @@ void MainWindow::timerProcess()
                 tx->log_rwdPowerWatt = 0;
                 tx->change_state(tx->socketClient->isConnected);
                 tx->insertDataLogger = true;
-                qDebug() << "tx->connectionStatus != tx->socketClient->isConnected" << " status:" << tx->socketClient->isConnected;
+                qWarning() << "2 timerProcess tx->insertDataLogger -->" << tx->insertDataLogger;
                 tx->endLog = QDateTime::currentDateTime();
                 tx->log_eventDuration = tx->endLog.toSecsSinceEpoch() - tx->startLog.toSecsSinceEpoch();
                 tx->log_dateStart = tx->endLog.toString("yyyy-MM-dd");
@@ -529,12 +670,31 @@ void MainWindow::sendAllTransmitterToQml(int id)
     }
 }
 
-void MainWindow::setLocation(QString location){
-    if (!location.contains("Select")){
-        QString command = QString("ln -sf /usr/share/zoneinfo/%1  /etc/localtime").arg(location);
-        system(command.toStdString().c_str());
-        timeLocation = location;
-    }
+void MainWindow::setLocation(QString location)
+{
+    location = location.trimmed();
+
+    if (location.isEmpty() || location.contains("Select"))
+        return;
+
+    QString command = QString("ln -sfn /usr/share/zoneinfo/%1 /etc/localtime").arg(location);
+    int ret = system(command.toStdString().c_str());
+
+    qDebug() << "setLocation command:" << command << "ret:" << ret;
+
+    timeLocation = location;
+
+    emit updateSystemSettingsSignal(1, ntp, ntpServer, timeLocation);
+    writeXMLConfigFile();
+
+    QJsonObject Param;
+    Param.insert("menuID", "setLocation");
+    Param.insert("location", timeLocation);
+
+    QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact);
+    qDebug() << "setLocation(QString location) <<" << location << "message" << message;
+
+    emit cppCommand(message);
 }
 
 void MainWindow::getTimezone()
@@ -561,6 +721,14 @@ void MainWindow::updateNTPServer(QString value)
     systemAndNetwork->resetNtp();
     emit updateSystemSettingsSignal(1,ntp,ntpServer,timeLocation);
     writeXMLConfigFile();
+    QJsonDocument jsonDoc;
+    QJsonObject Param;
+    Param.insert("menuID", "updateNTPServer");
+    Param.insert("ntpServer", ntpServer);
+    jsonDoc.setObject(Param);
+    QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
+    qDebug() << "updateNTPServer(QString value) <<" << value << " message" << message;
+    emit cppCommand(message);
 }
 
 void MainWindow::setcurrentDatetime(QString dateTime){
@@ -609,7 +777,8 @@ void MainWindow::getMonitorPage(QWebSocket *webSender)
                                       "\"chId16\"               :%18, "
                                       "\"visible\"              :%19,  "
                                       "\"rs232Id1\"             :%20, "
-                                      "\"rs232Id2\"             :%21 "
+                                      "\"rs232Id2\"             :%21, "
+                                      "\"currentRoleSelected\"             :%22 "
                                       "}"
                                       )
                                   .arg(_role->id)
@@ -633,12 +802,35 @@ void MainWindow::getMonitorPage(QWebSocket *webSender)
                                   .arg(_role->visible)
                                   .arg(_role->rs232Id1)
                                   .arg(_role->rs232Id2)
+                                  .arg(currentRoleSelected)
                 ;
             qDebug() << "message listRole" << message;
             webSender->sendTextMessage(message);
             break;
         }
     }
+
+    role updateRole;
+    updateRole.id = currentRoleSelected;
+    if (updateRole.id == currentRoleSelected)
+    {
+        view_transmitter_list.clear();
+        if (tx_list.size() > 0)
+        {
+            Q_FOREACH(int txId, tx_list)
+            {
+                Q_FOREACH(transmitter *tx, all_transmitter_list)
+                {
+                    if ((txId != 0) & (txId == tx->txIndex))
+                    {
+                        view_transmitter_list.append(tx);
+                    }
+                }
+            }
+
+        }
+    }
+    sendAllRoleToQml(currentRoleSelected);
     sendAllTransmitterInfoToQml(0);
 }
 
@@ -654,19 +846,25 @@ void MainWindow::getNetworkPage(QWebSocket *webSender)
     message = "";
     if (wlan0.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
     message = QString("{\"menuID\":\"network\", \"dhcpmethod\":%1, \"ipaddress\":\"%2\", \"subnet\":\"%3\", \"gateway\":\"%4\", \"pridns\":\"%5\", \"secdns\":\"%6\", \"macAddress\":\"%7\", \"phyNetworkName\":\"%8\", \"ntpServer\":\"%9\"}")
-                          .arg(dhcpmethodInt).arg(wlan0.ipaddress).arg(wlan0.subnet).arg(wlan0.gateway).arg(wlan0.pridns).arg(wlan0.secdns).arg(wlan0.macAddress).arg("wlan0").arg(ntpServer);
+                  .arg(dhcpmethodInt).arg(wlan0.ipaddress).arg(wlan0.subnet).arg(wlan0.gateway).arg(wlan0.pridns).arg(wlan0.secdns).arg(wlan0.macAddress).arg("wlan0").arg(ntpServer);
     webSender->sendTextMessage(message);
 
     dhcpmethodInt = 0;
     message = "";
-    if (wlan0.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
-    message = QString("{\"menuID\":\"network\", \"dhcpmethod\":%1, \"ipaddress\":\"%2\", \"subnet\":\"%3\", \"gateway\":\"%4\", \"pridns\":\"%5\", \"secdns\":\"%6\", \"macAddress\":\"%7\", \"phyNetworkName\":\"%8\", \"ntpServer\":\"%9\"}")
-                  .arg(dhcpmethodInt).arg(wlan0.ipaddress).arg(wlan0.subnet).arg(wlan0.gateway).arg(wlan0.pridns).arg(wlan0.secdns).arg(wlan0.macAddress).arg("Hotspot").arg(ntpServer);
+    if (Hotspot.dhcpmethod.contains("on")) dhcpmethodInt = 1; else dhcpmethodInt = 0;
+    message = QString("{\"menuID\":\"network\", \"dhcpmethod\":%1, \"ipaddress\":\"%2\", \"subnet\":\"%3\", \"gateway\":\"%4\", \"pridns\":\"%5\", \"secdns\":\"%6\", \"macAddress\":\"%7\", \"phyNetworkName\":\"%8\", \"ntpServer\":\"%9\", \"ssid\":\"%10\", \"pwd\":\"%11\"}")
+                  .arg(dhcpmethodInt).arg(Hotspot.ipaddress).arg(Hotspot.subnet).arg(Hotspot.gateway).arg(Hotspot.pridns).arg(Hotspot.secdns).arg(Hotspot.macAddress).arg("Hotspot").arg(ntpServer).arg(ssidNameHotspot).arg(pwdHotspot);
+    qDebug() << "Hotspot message" << message;
     webSender->sendTextMessage(message);
 }
 void MainWindow::getThruLan(QWebSocket *webSender)
 {
     sendAllTransmitterToQml(0);
+}
+
+void MainWindow::getOid(QWebSocket *webSender)
+{
+    sendOidListCommand(0);
 }
 
 void MainWindow::getRole(QWebSocket *webSender)
@@ -708,7 +906,7 @@ void MainWindow::socketClientClosed(int txIndex, QString ipaddress)
                 tx->log_rwdPowerWatt = 0;
                 // tx->change_state(tx->socketClient->isConnected);
                 tx->insertDataLogger = true;
-                qDebug() << "socketClientClosed(int txIndex, QString ipaddress)";
+                qWarning() << "socketClientClosed tx->insertDataLogger -->" << tx->insertDataLogger;
                 tx->log_dateStart = tx->endLog.toString("yyyy-MM-dd");
                 tx->log_timeStart = tx->endLog.toString("hh-mm-ss");
                 //                myDatabase->insertDataLogger(tx->txIndex,tx->fwdPowerWatt,tx->fwdPowerDB,tx->maxFwdPowerWatt,tx->rwdPowerWatt,tx->rwdPowerDB,tx->vswr,tx->connectionStatus,tx->stationName,tx->frequency,tx->log_eventDuration,tx->startLog.toString("yyyy-MM-dd hh:mm:ss"),tx->endLog.toString("yyyy-MM-dd hh:mm:ss"));
@@ -743,6 +941,8 @@ void MainWindow::socketClientClosed(int txIndex, QString ipaddress)
             Param.insert("all_device", dev.all_device);
             Param.insert("connect", dev.connect);
             Param.insert("disconnect", dev.disconnect);
+            qDebug() << "currentRoleSelected:" << currentRoleSelected << " role_list.at(currentRoleSelected)->name" << getRoleNameById(currentRoleSelected);
+            Param.insert("roleName", getRoleNameById(currentRoleSelected));
             jsonDoc.setObject(Param);
             QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
             qDebug() << "view_update_Page:" << message;
@@ -759,25 +959,36 @@ void MainWindow::TextMessageReceived(QString message,int txIndex, QString ipaddr
     QJsonObject command = d.object();
     QString getCommand =  QJsonValue(command["menuID"]).toString();
 
-       // qDebug() << "TextMessageReceived getCommand" << QJsonValue(command["timeList"]).toString();
+    // qDebug() << "TextMessageReceived getCommand" << QJsonValue(command["timeList"]).toString();
     if (getCommand == "view_transmitter_list")
     {
+        // qWarning() << "appliedFrequencyHz << " << command["appliedFrequencyHz"].toInt()
+        // << " stationName << " << command["stationName"].toString()
+        // << " txIndex << " << txIndex;
+
+        // qWarning() << "view_transmitter_list --> " << command;
 
         Q_FOREACH(transmitter *tx, view_transmitter_list)
         {
             if (txIndex == tx->txIndex)
             {
+                // เก็บค่าเดิมไว้ก่อน
+                QString oldStationName = tx->stationName;
+                int oldFrequency = tx->frequency;
+                // int oldOid = tx->receive_enable;
+
+                // อ่านค่าใหม่จาก command
+                QString newStationName = QJsonValue(command["stationName"]).toString();
+                int newFrequency = QJsonValue(command["appliedFrequencyHz"]).toInt();
+                // int newOid = QJsonValue(command["has_snmprssi"]).toInt();
+
                 tx->fwdPowerWatt = QJsonValue(command["fwdPowerWatt"]).toDouble();
                 tx->fwdPowerDB = QJsonValue(command["fwdPowerDB"]).toDouble();
                 tx->rwdPowerWatt = QJsonValue(command["rwdPowerWatt"]).toDouble();
                 tx->rwdPowerDB = QJsonValue(command["rwdPowerDB"]).toDouble();
                 tx->vswr = QJsonValue(command["vswr"]).toDouble();
-                tx->rssiReceive = QJsonValue(command["rssi"]).toInt();
+                tx->rssiReceive = QJsonValue(command["rssi"]).toDouble();
 
-
-                // qDebug() << "getCommand == tx->insertDataLogger" << tx->insertDataLogger
-                //          << " .toInt()" << QJsonValue(command["insertDataLogger"]).toInt()
-                //          << " .toBool()" << QJsonValue(command["insertDataLogger"]).toBool();
                 tx->insertDataLogger = QJsonValue(command["insertDataLogger"]).toBool();
                 tx->log_fwdPowerWatt = QJsonValue(command["fwdPowerWattList"]).toDouble();
                 tx->log_fwdPowerDB = QJsonValue(command["fwd_dBmList"]).toDouble();
@@ -788,7 +999,6 @@ void MainWindow::TextMessageReceived(QString message,int txIndex, QString ipaddr
                 tx->log_dateStart = QJsonValue(command["dateList"]).toString();
                 tx->log_timeStart = QJsonValue(command["timeList"]).toString();
 
-
                 tx->fwdVoltage = QJsonValue(command["fwdVoltage"]).toDouble();
                 tx->rwdVoltage = QJsonValue(command["rwdVoltage"]).toDouble();
                 tx->calLowVoltage = QJsonValue(command["calLowVoltage"]).toDouble();
@@ -796,8 +1006,69 @@ void MainWindow::TextMessageReceived(QString message,int txIndex, QString ipaddr
                 tx->calLowPower = QJsonValue(command["calLowPower"]).toDouble();
                 tx->calHighPower = QJsonValue(command["calHighPower"]).toDouble();
                 tx->calRwdOffset = QJsonValue(command["calRwdOffset"]).toDouble();
-                tx->insertLineSeries = 1; //QJsonValue(command["insertLineSeries"]).toInt();
+                tx->insertLineSeries = 1;
+
+                // อัปเดตค่าจริง
+                tx->stationName = newStationName;
+                tx->frequency = newFrequency;
+                // tx->receive_enable = newOid;
+
+                qDebug() << "newStationName << " << newStationName
+                         << " oldStationName << " << oldStationName
+                         << " newFrequency << " << newFrequency
+                         << " oldFrequency << " << oldFrequency << " updateToQmlVariable << " << updateToQmlVariable
+                         << " newOid << " << newOid
+                         << " oldOid << " << oldOid;
+
+                // อันนี้ยังส่งได้ตามเดิม ถ้าต้องการให้ข้อมูล realtime อื่นอัปเดต
                 sendAllTransmitterInfoToQml(tx->txIndex);
+
+                // เช็คว่ามีการเปลี่ยนเฉพาะ 2 ค่านี้หรือไม่
+                bool stationOrFrequencyChanged =
+                    (oldStationName != newStationName) ||
+                    (oldFrequency != newFrequency) ||
+                    (oldOid != newOid);
+
+                if (stationOrFrequencyChanged || (updateToQmlVariable == true))
+                {
+                    qDebug() << "rxSnmpConfig receive_enable << " << tx->receive_enable
+                             << " tx->receive_ipaddress << " << tx->receive_ipaddress;
+                    qDebug() << "stationOrFrequencyChanged newStationName << " << newStationName
+                             << " oldStationName << " << oldStationName
+                             << " newFrequency << " << newFrequency
+                             << " oldFrequency << " << oldFrequency;
+
+                    QJsonDocument jsonDoc;
+                    QJsonObject Param;
+                    Param.insert("menuID", "getWarnParm");
+                    Param.insert("name", tx->stationName);
+                    Param.insert("freq", tx->frequency);
+                    Param.insert("receive_enable", tx->receive_enable);
+                    Param.insert("receive_ipaddress", tx->receive_ipaddress);
+                    Param.insert("txIndex", txIndex);
+                    jsonDoc.setObject(Param);
+                    QString messages = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
+                    emit cppCommand(messages);
+                    sendAllTransmitterToQml(tx->txIndex);
+
+                    emit updateTransmitterSignal(tx->txIndex,
+                                                 tx->maxFwdPowerWatt,
+                                                 tx->alertPowerWatt,
+                                                 tx->warningPowerWatt,
+                                                 tx->alertRssi,
+                                                 tx->warningRssi,
+                                                 tx->interval,
+                                                 tx->alertVSWR,
+                                                 tx->warningVSWR,
+                                                 tx->stationName,
+                                                 tx->frequency,
+                                                 tx->ipAddress,
+                                                 tx->receive_enable,
+                                                 tx->receive_ipaddress,
+                                                 tx->oid);
+                    updateToQmlVariable = false;
+                }
+
                 break;
             }
         }
@@ -817,8 +1088,8 @@ void MainWindow::TextMessageReceived(QString message,int txIndex, QString ipaddr
                  << message << " txIndex::" << txIndex;
         emit cppCommand(message);
     }
-    if(getCommand == "getWarnParm"){
-        qDebug() << "TextMessageReceived getWarnParm"
+    else if(getCommand == "getWarnParm"){
+        qDebug() << "getWarnParm::"
                  << message << " txIndex::" << txIndex;
 
         int txIndexs = txIndex-1;
@@ -836,11 +1107,55 @@ void MainWindow::TextMessageReceived(QString message,int txIndex, QString ipaddr
         Param.insert("lowPowerWarning", lowPowerWarning);
         Param.insert("vswrAlert", vswrAlert);
         Param.insert("vswrWarning", vswrWarning);
+        Q_FOREACH(transmitter *tx, view_transmitter_list)
+        {
+            if (txIndex == tx->txIndex)
+            {
+                Param.insert("name", tx->stationName);
+                Param.insert("freq", tx->frequency);
+                Param.insert("receive_enable", tx->receive_enable);
+                Param.insert("receive_ipaddress", tx->receive_ipaddress);
+                emit updateTransmitterSignal(tx->txIndex,devicePower,lowPowerAlert,lowPowerWarning,tx->alertRssi,tx->warningRssi,tx->interval,vswrAlert,vswrWarning,tx->stationName,tx->frequency,tx->ipAddress,tx->receive_enable,tx->receive_ipaddress,tx->oid);
+                break;
+            }
+        }
         Param.insert("txIndex", txIndex);
         jsonDoc.setObject(Param);
         QString messages = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
         emit cppCommand(messages);
-        emit updateTransmitterSignal(all_transmitter_list[txIndexs]->txIndex,devicePower,lowPowerAlert,lowPowerWarning,all_transmitter_list[txIndexs]->alertRssi,all_transmitter_list[txIndexs]->warningRssi,all_transmitter_list[txIndexs]->interval,vswrAlert,vswrWarning,all_transmitter_list[txIndexs]->stationName,all_transmitter_list[txIndexs]->frequency,all_transmitter_list[txIndexs]->ipAddress,all_transmitter_list[txIndexs]->receive_enable,all_transmitter_list[txIndexs]->receive_ipaddress,all_transmitter_list[txIndexs]->oid);
+    }
+    else if(getCommand == "rxSnmpConfig"){
+        Q_FOREACH(transmitter *tx, view_transmitter_list)
+        {
+            if (txIndex == tx->txIndex)
+            {
+                tx->receive_ipaddress = QJsonValue(command["ip"]).toString();
+                tx->receive_enable =  QJsonValue(command["hasRxRadio"]).toBool() ? 1 : 0;
+                updateToQmlVariable = true;
+                qDebug() << "rxSnmpConfig receive_enable << " << tx->receive_enable
+                         << " tx->receive_ipaddress << " << tx->receive_ipaddress;
+                sendAllTransmitterInfoToQml(tx->txIndex);
+                break;
+            }
+        }
+    }
+    else if(getCommand == "radioWsConfig"){
+        qDebug() << "radioWsConfig" << (command["enabled"]).toBool() << (command["enabled"]).toInt();
+        Q_FOREACH(transmitter *tx, view_transmitter_list)
+        {
+            if (txIndex == tx->txIndex)
+            {
+                tx->receive_ipaddress = QJsonValue(command["ip"]).toString();
+                updateToQmlVariable = true;
+                qDebug() << "rxSnmpConfig receive_enable << " << tx->receive_enable
+                         << " tx->receive_ipaddress << " << tx->receive_ipaddress;
+                sendAllTransmitterInfoToQml(tx->txIndex);
+                break;
+            }
+        }
+    }
+    else{
+        qDebug() << "Receive Form Powersensor TextMessageReceived << " << message << ipaddress << "\n";
     }
 }
 void MainWindow::sendLineNotify(QString message)
@@ -856,6 +1171,15 @@ void MainWindow::sendAllTransmitterInfoToQml(int id)
     int databaseID = 0;
     Q_FOREACH(transmitter *tx, view_transmitter_list)
     {
+        if (!tx)
+            continue;
+
+        if (!tx->visible)
+        {
+            tx->insertDataLogger = false;
+            tx->insertLineSeries = false;
+            continue;
+        }
         databaseID++;
         tx->databaseId = databaseID;
         if ((id == 0) || (id == tx->txIndex))
@@ -923,7 +1247,10 @@ void MainWindow::sendAllTransmitterInfoToQml(int id)
                                   "\"listSize\"      : %35,  "
                                   "\"timestamp\"      : \"%36\",  "
                                   "\"rssi\"      : %37,  "
-                                  "\"PTT\"         : %38  "
+                                  "\"PTT\"         : %38,  "
+                                  "\"ipaddress\"      : \"%39\",  "
+                                  "\"webIndex\"   : %40,  "
+                                  "\"webindex\"   : %40  "
                                   "}"
                                   )
                               .arg(tx->txIndex)
@@ -964,6 +1291,8 @@ void MainWindow::sendAllTransmitterInfoToQml(int id)
                               .arg(timeStr)
                               .arg(tx->rssiReceive)
                               .arg(PTT)
+                              .arg(tx->ipAddress)
+                              .arg(tx->databaseId)
                     ;
             }
             else{
@@ -1005,7 +1334,10 @@ void MainWindow::sendAllTransmitterInfoToQml(int id)
                                   "\"listSize\"      : %35,  "
                                   "\"timestamp\"      : \"%36\",  "
                                   "\"rssi\"      : %37,  "
-                                  "\"PTT\"         : %38  "
+                                  "\"PTT\"         : %38,  "
+                                  "\"ipaddress\"      : \"%39\",  "
+                                  "\"webIndex\"   : %40,  "
+                                  "\"webindex\"   : %40  "
                                   "}"
                                   )
                               .arg(tx->txIndex)
@@ -1046,9 +1378,12 @@ void MainWindow::sendAllTransmitterInfoToQml(int id)
                               .arg(timeStr)
                               .arg(tx->rssiReceive)
                               .arg(PTT)
+                              .arg(tx->ipAddress)
+                              .arg(tx->databaseId)
                     ;
             }
 
+            qDebug() << "cppCommand view_transmitter_list::" << message;
             // qDebug() << "cppCommand tx->insertDataLogger::" << tx->insertDataLogger;
             // qDebug() << "connectionStatus:" << tx->connectionStatus << " tx->log_eventDuration" << tx->log_eventDuration
             //     << " tx->txIndex" << tx->txIndex;
@@ -1060,9 +1395,12 @@ void MainWindow::sendAllTransmitterInfoToQml(int id)
                 tx->endLog = QDateTime::currentDateTime();
                 tx->startLog = dt;
                 qDebug() << "sendAllTransmitterInfoToQml" << tx->connectionStatus << " tx->startLog" << tx->startLog << " tx->endLog:" << tx->endLog << " startlog:" << startlog << " dt:" << dt;
-                myDatabase->insertDataLogger(tx->txIndex,tx->log_fwdPowerWatt,tx->log_fwdPowerDB,tx->maxFwdPowerWatt,tx->log_rwdPowerWatt,tx->log_rwdPowerDB,tx->log_vswr,tx->connectionStatus,tx->stationName,tx->frequency,tx->log_eventDuration,startlog,tx->endLog.toString("yyyy-MM-dd hh:mm:ss"));
+                QString currentSite = getRoleNameById(currentRoleSelected);
+                if (currentSite == "<unknown>") currentSite.clear();
+                myDatabase->insertDataLogger(tx->txIndex,currentSite,tx->log_fwdPowerWatt,tx->log_fwdPowerDB,tx->maxFwdPowerWatt,tx->log_rwdPowerWatt,tx->log_rwdPowerDB,tx->log_vswr,tx->rssiReceive,tx->alertPowerWatt,tx->connectionStatus,tx->stationName,tx->frequency,tx->log_eventDuration,startlog,tx->endLog.toString("yyyy-MM-dd hh:mm:ss"));
+                // qWarning() << "myDatabase->insertDataLogger" << tx->insertDataLogger << " currentSite:" << currentSite;
                 if(tx->changed){
-                    qDebug() << "myDatabase->updateDataLogger";
+                    // qWarning() << "myDatabase->updateDataLogger";
                     myDatabase->updateDataLogger(tx->txIndex,tx->log_eventDuration,tx->connectionStatus,tx->endLog.toString("yyyy-MM-dd hh:mm:ss"));
                     tx->changed = false;
                 }
@@ -1183,16 +1521,19 @@ void MainWindow::sendAllRoleToQml(int id)
             QJsonDocument jsonDoc;
             QJsonObject Param;
             QString message;
-            Param.insert("menuID", "listRole");  // Name
+            Param.insert("menuID", "listRole");
             Param.insert("index", _role->id);
-            Param.insert("name", _role->name);
-            for(int i=0;i<_role->tx_list.size();i++){
-                Param.insert(QString("chId%1").arg(i+1), _role->tx_list.at(i));
+            Param.insert("name",  _role->name);
+
+            // บังคับออก field chId1..chId16 เสมอ แต่ป้องกัน out-of-range
+            for (int i = 0; i < 16; ++i) {
+                int val = (i < _role->tx_list.size()) ? _role->tx_list.at(i) : 0;
+                Param.insert(QString("chId%1").arg(i + 1), val);
             }
             Param.insert("visible", _role->visible);
-            Param.insert("currentActive", _role->currentActive);
             Param.insert("rs232Id1", _role->rs232Id1);
             Param.insert("rs232Id2", _role->rs232Id2);
+            Param.insert("currentRoleSelected", currentRoleSelected);
             jsonDoc.setObject(Param);
             message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
             qDebug() << "message listRole:" << message;
@@ -1326,6 +1667,18 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         emit cppCommand(pwdMonitorMessage);
 
         logoutTimeSignal(logout);
+
+        int dateTimeMethod;
+        if (ntp){
+            dateTimeMethod = 1;
+        }else{
+            dateTimeMethod = 2;
+        }
+
+        QString messages = QString("{\"menuID\":\"system\", \"SwVersion\":\"%1\", \"HwVersion\":\"%2\", \"dateTimeMethod\":\"%3\", \"ntpServer\":\"%4\", \"location\":\"%5\"}")
+                               .arg(SwVersion).arg(HwVersion).arg(dateTimeMethod).arg(ntpServer).arg(timeLocation);
+        emit cppCommand(messages);
+
     }
     else if (getCommand == "updateTransmitter")
     {
@@ -1342,7 +1695,7 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         tx.warningVSWR = QJsonValue(command["warningVSWR"]).toDouble();
         tx.interval = QJsonValue(command["interval"]).toInt();
         tx.frequency = QJsonValue(command["frequency"]).toInt();
-        tx.receive_enable = QJsonValue(command["receive_enable"]).toBool();
+        tx.receive_enable = QJsonValue(command["receive_enable"]).toInt();
         tx.receive_ipaddress = QJsonValue(command["receive_ipaddress"]).toString();
         tx.oid = QJsonValue(command["oid"]).toInt();
         qDebug() << "tx.maxFwdPowerWatt::" << tx.maxFwdPowerWatt
@@ -1353,6 +1706,7 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
                  << " tx.warningRssi::" << tx.warningRssi
                  << " tx.warningVSWR::" << tx.warningVSWR;
 
+        qDebug() << "updateTransmitter OBJ << " << command;
         // qDebug() << "tx.receive_enable toInt" << QJsonValue(command["receive_enable"]).toInt()
         //          << " tx.receive_enable toBool" << QJsonValue(command["receive_enable"]).toBool()
         //          << " tx.receive_enable toString" << QJsonValue(command["receive_enable"]).toString();
@@ -1375,30 +1729,40 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
                 _tx->receive_ipaddress = tx.receive_ipaddress;
                 _tx->oid = tx.oid;
 
+                int idx = tx.oid - 1;
+                qDebug() << "idx << " << _tx->txIndex << " >>, tx.txIndex << " << tx.txIndex << " >>";
+                qDebug() << "idx << " << idx << " >>, tx.oid - 1 << " << (tx.oid - 1) << " >>.";
                 QJsonDocument jsonDoc;
                 QJsonObject Param;
-                if(tx.receive_enable){
-                    Param.insert("menuID", "updateRxSnmpConfig");
-                    Param.insert("hasRxRadio", true);
-                    Param.insert("ip", tx.receive_ipaddress);
-                    Param.insert("oidFrequency", oidList[tx.oid-1].freq);
-                    Param.insert("oidRssi", oidList[tx.oid-1].rssi);
-                    Param.insert("oidStatus", "");
-                    Param.insert("oidSqlLevel", "");
-                }
-                else{
-                    Param.insert("menuID", "updateRxSnmpConfig");
-                    Param.insert("hasRxRadio", true);
-                    Param.insert("ip", "");
+                if(tx.receive_enable) {
+                    Param.insert("menuID",       "updateRxSnmpConfig");
+                    Param.insert("hasRxRadio",   tx.receive_enable);
+                    Param.insert("ip",           tx.receive_ipaddress);
+                    if (idx >= 0 && idx < oidList.size()) {
+                        Param.insert("oidFrequency", oidList[idx].oidFrequency);
+                        Param.insert("oidRssi",      oidList[idx].oidRssi);
+                        Param.insert("oidStatus",    oidList[idx].oidStatus);
+                        Param.insert("oidSqlLevel",  oidList[idx].oidSqlLevel);
+                    } else {
+                        Param.insert("oidFrequency", "");
+                        Param.insert("oidRssi",      "");
+                        Param.insert("oidStatus",    "");
+                        Param.insert("oidSqlLevel",  "");
+                    }
+                } else {
+                    Param.insert("menuID",       "updateRxSnmpConfig");
+                    Param.insert("hasRxRadio",   false);  // เดิม true แต่น่าจะเป็น false เมื่อ receive_enable = false
+                    Param.insert("ip",           "");
                     Param.insert("oidFrequency", "");
-                    Param.insert("oidRssi", "");
-                    Param.insert("oidStatus", "");
-                    Param.insert("oidSqlLevel", "");
+                    Param.insert("oidRssi",      "");
+                    Param.insert("oidStatus",    "");
+                    Param.insert("oidSqlLevel",  "");
                 }
                 jsonDoc.setObject(Param);
                 QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-                qDebug() << tx.maxFwdPowerWatt<< "tx.maxFwdPowerWatt send to power sensor message::" << message;
-                emit socketClientsendMessage(message);
+                qDebug() << tx.maxFwdPowerWatt<< "tx.maxFwdPowerWatt send to power sensor message::" << _tx->socketClient->isConnected << " tx.receive_enable" << tx.receive_enable;
+                if(_tx->socketClient->isConnected)
+                    emit socketClientsendMessage(message);
 
                 jsonDoc = QJsonDocument();
                 Param = QJsonObject();
@@ -1412,24 +1776,42 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
                 Param.insert("devicePower", tx.maxFwdPowerWatt*1000);
                 Param.insert("deviceName", tx.stationName);
                 qDebug() << "oidList size:" << oidList.size() << " tx.oid" << tx.oid;
-                if(tx.oid > 0){
-                   Param.insert("deviceFrequency", oidList[tx.oid-1].freq);
-                }
+                if (idx >= 0 && idx < oidList.size())
+                    Param.insert("deviceFrequency", oidList[idx].oidFrequency);
                 else
                     Param.insert("deviceFrequency", "");
 
                 jsonDoc.setObject(Param);
                 message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
                 qDebug() << "send to power sensor message::" << message;
-                emit socketClientsendMessage(message);
+                if(_tx->socketClient->isConnected)
+                    emit socketClientsendMessage(message);
+
+                jsonDoc = QJsonDocument();
+                Param = QJsonObject();
+                message = QString();
+                Param.insert("menuID", "getWarnParm");
+                Param.insert("oid", _tx->oid);
+                Param.insert("name", _tx->stationName);
+                Param.insert("freq", _tx->frequency);
+                Param.insert("receive_enable", _tx->receive_enable);
+                Param.insert("receive_ipaddress", _tx->receive_ipaddress);
+                Param.insert("txIndex", _tx->txIndex);
+                jsonDoc.setObject(Param);
+                message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
+                qDebug() << "getWarnParm oid << " << message << " >>.";
+                emit cppCommand(message);
+
                 break;
             }
         }
 
         Q_FOREACH(transmitter *_tx, view_transmitter_list)
         {
+            qDebug() << "Q_FOREACH(transmitter *_tx, view_transmitter_list):: <<" << _tx->txIndex << tx.txIndex;
             if(_tx->txIndex == tx.txIndex)
             {
+                qDebug() << "if(_tx->txIndex == tx.txIndex)";
                 if (_tx->socketClient->isConnected)
                     _tx->socketClient->m_webSocket.close();
                 _tx->stationName = tx.stationName;
@@ -1446,6 +1828,15 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
                 _tx->receive_enable = tx.receive_enable;
                 _tx->receive_ipaddress = tx.receive_ipaddress;
                 _tx->oid = tx.oid;
+                // QJsonDocument jsonDoc;
+                // QJsonObject Param;
+                // Param.insert("menuID", "getWarnParm");
+                // Param.insert("oid", _tx->oid);
+                // Param.insert("txIndex", _tx->txIndex);
+                // jsonDoc.setObject(Param);
+                // QString messages = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
+                // qDebug() << "getWarnParm oid << " << messages << " >>.";
+                // emit cppCommand(messages);
                 break;
             }
         }
@@ -1457,16 +1848,143 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         sendAllTransmitterToQml(tx.txIndex);
         sendAllTransmitterInfoToQml(tx.txIndex);
         emit updateTransmitterSignal(tx.txIndex,tx.maxFwdPowerWatt,tx.alertPowerWatt,tx.warningPowerWatt,tx.alertRssi,tx.warningRssi,tx.interval,tx.alertVSWR,tx.warningVSWR,tx.stationName,tx.frequency,tx.ipAddress,tx.receive_enable,tx.receive_ipaddress,tx.oid);
-        // chatServer->broadcastMessage(message);
-        // writeXMLConfigFile();
+
+        for (transmitter *_tx : view_transmitter_list)
+        {
+            qDebug() << "send to Powersensor step 1";
+            if (!_tx)
+                continue;
+            // _tx->debugPrint();
+            if (_tx->txIndex == tx.txIndex)
+            {
+                qDebug() << "send to Powersensor step 2 <<"
+                         << _tx->txIndex
+                         << "_tx->oid <<"
+                         << _tx->oid
+                         << ">> oidList.size()"
+                         << oidList.size();
+
+                if (oidList.isEmpty()) {
+                    qDebug() << "oidList is empty, return";
+                    return;
+                }
+
+                if (_tx->oid <= 0) {
+                    qDebug() << "invalid _tx->oid =" << _tx->oid << ", return";
+                    return;
+                }
+
+                int oidIndex = _tx->oid - 1;
+                if (oidIndex < 0 || oidIndex >= oidList.size()) {
+                    qDebug() << "oid index out of range, oidIndex =" << oidIndex
+                             << "oidList.size() =" << oidList.size();
+                    return;
+                }
+
+                if (_tx->socketClient && _tx->socketClient->isConnected) {
+                    _tx->socketClient->m_webSocket.close();
+                }
+
+                const OidCommand &oidCmd = oidList.at(oidIndex);
+
+                QJsonObject obj;
+                obj["name"] = oidCmd.name;
+                obj["hasRxRadio"] = _tx->receive_enable;
+                obj["ip"] = _tx->receive_ipaddress;
+                obj["oidFrequency"] = oidCmd.oidFrequency;
+                obj["oidRssi"] = oidCmd.oidRssi;
+                obj["oidStatus"] = oidCmd.oidStatus;
+                obj["oidSqlLevel"] = oidCmd.oidSqlLevel;
+
+                QJsonDocument doc(obj);
+                QString jsonString = QString::fromUtf8(doc.toJson(QJsonDocument::Compact));
+
+                qDebug() << "send to Powersensor <<" << jsonString;
+                emit socketClientsendMessage(jsonString);
+                break;
+            }
+        }
     }
     else if (getCommand == "updateSNMP")
     {
-        int id = QJsonValue(command["snmpID"]).toInt();
-        QString profileName = QJsonValue(command["profileName"]).toString();
-        QString oidFrequency = QJsonValue(command["oidFrequency"]).toString();
-        QString oidRSSI = QJsonValue(command["oidRSSI"]).toString();
-        emit updateOidCommand(id,profileName,oidFrequency,oidRSSI);
+        qDebug() << "========== updateSNMP ==========";
+        qDebug() << "raw command =" << QJsonDocument(command).toJson(QJsonDocument::Compact);
+
+        // dump ทุก key ที่มี
+        qDebug() << "command keys =" << command.keys();
+
+        int id = QJsonValue(command["id"]).toInt();
+
+        QString name = QJsonValue(command["name"]).toString().trimmed();
+        if (name.isEmpty())
+            name = QJsonValue(command["profileName"]).toString().trimmed();
+        if (name.isEmpty())
+            name = QJsonValue(command["radioModel"]).toString().trimmed();
+
+        // ห้ามใช้ || true เพราะจะ true ตลอด
+        bool hasRxRadio = false;
+        hasRxRadio = QJsonValue(command["hasRxRadio"]).toBool() || false;
+
+        QString ip = QJsonValue(command["ip"]).toString().trimmed();
+        QString oidFrequency = QJsonValue(command["oidFrequency"]).toString().trimmed();
+        QString oidRssi = QJsonValue(command["oidRSSI"]).toString().trimmed();
+        QString oidStatus = QJsonValue(command["oidRadioStatus"]).toString().trimmed();
+        QString oidSqlLevel = QJsonValue(command["oidSQLLevel"]).toString().trimmed();
+
+        // รองรับทั้งชื่อใหม่และชื่อเก่า
+        QString snmpCommunity = QJsonValue(command["snmpCommunity"]).toString().trimmed();
+        if (snmpCommunity.isEmpty())
+            snmpCommunity = QJsonValue(command["community"]).toString().trimmed();
+
+        QString snmpPort = QJsonValue(command["snmpPort"]).toString().trimmed();
+        if (snmpPort.isEmpty())
+            snmpPort = QJsonValue(command["port"]).toString().trimmed();
+
+        int pollInterval = 0;
+        if (command.contains("pollInterval"))
+            pollInterval = QJsonValue(command["pollInterval"]).toInt();
+        if (pollInterval <= 0)
+            pollInterval = QJsonValue(command["intervalMs"]).toInt();
+
+        // fallback
+        if (snmpCommunity.isEmpty())
+            snmpCommunity = "public";
+        if (snmpPort.isEmpty())
+            snmpPort = "161";
+        if (pollInterval <= 0)
+            pollInterval = 2000;
+
+        qDebug() << "parsed id           =" << id;
+        qDebug() << "parsed name         =" << name;
+        qDebug() << "parsed hasRxRadio   =" << hasRxRadio;
+        qDebug() << "parsed ip           =" << ip;
+        qDebug() << "parsed oidFrequency =" << oidFrequency;
+        qDebug() << "parsed oidRssi      =" << oidRssi;
+        qDebug() << "parsed oidStatus    =" << oidStatus;
+        qDebug() << "parsed oidSqlLevel  =" << oidSqlLevel;
+        qDebug() << "parsed snmpCommunity=" << snmpCommunity;
+        qDebug() << "parsed snmpPort     =" << snmpPort;
+        qDebug() << "parsed pollInterval =" << pollInterval;
+
+        if (id <= 0) {
+            qWarning() << "[updateSNMP] invalid id =" << id;
+        }
+
+        if (name.isEmpty()) {
+            qWarning() << "[updateSNMP] name is empty";
+        }
+
+        if (oidFrequency.isEmpty()) {
+            qWarning() << "[updateSNMP] oidFrequency is empty";
+        }
+
+        qDebug() << "emit updateOidCommand(...)";
+        emit updateOidCommand(id, name, hasRxRadio, ip,
+                              oidFrequency, oidRssi,
+                              oidStatus, oidSqlLevel,
+                              snmpCommunity, snmpPort, pollInterval);
+
+        qDebug() << "========== updateSNMP done ==========";
     }
     else if (getCommand == "addTransmitter")
     {
@@ -1510,78 +2028,200 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
     else if (getCommand == "addSNMP")
     {
         OidCommand oid;
-        qDebug() << "oidList.size:" << oidList.size();
-        if(oidList.size() < 1){
-            oid.id = 1;
-        }
-        else{
-            oid.id = oidList.at(oidList.size()-1).id+1;
-        }
-        oid.name = QJsonValue(command["profileName"]).toString();
-        oid.freq = QJsonValue(command["oidFrequency"]).toString();
-        oid.rssi = QJsonValue(command["oidRSSI"]).toString();
-        oid.visible = 1;
+        qWarning() << "oidList.size:" << oidList.size() << " command <<" << command;
+
+        oid.id = oidList.isEmpty() ? 1 : oidList.last().id + 1;
+
+        oid.name         = QJsonValue(command["name"]).toString();
+        oid.hasRxRadio   = QJsonValue(command["hasRxRadio"]).toBool();
+        oid.ip           = QJsonValue(command["ip"]).toString();
+        oid.oidFrequency = QJsonValue(command["oidFrequency"]).toString();
+        oid.oidRssi      = QJsonValue(command["oidRSSI"]).toString();
+        oid.oidStatus    = QJsonValue(command["oidRadioStatus"]).toString();
+        oid.oidSqlLevel  = QJsonValue(command["oidSQLLevel"]).toString();
+        oid.snmpCommunity = QJsonValue(command["community"]).toString();
+        oid.snmpPort = QJsonValue(command["port"]).toString();
+        oid.pollInterval = QJsonValue(command["intervalMs"]).toInt();
+        oid.visible      = true;
+
         oidList.append(oid);
         sendOidListCommand(oid.id);
-        emit insertOidCommand(oid.id,oid.name,oid.freq,oid.rssi);
+        emit insertOidCommand(oid.id, oid.name, oid.hasRxRadio, oid.ip,
+                              oid.oidFrequency, oid.oidRssi,
+                              oid.oidStatus, oid.oidSqlLevel,
+                              oid.snmpCommunity, oid.snmpPort, oid.pollInterval);
     }
     else if (getCommand == "removeTransmitter")
     {
-        transmitter tx;
-        tx.txIndex = QJsonValue(command["id"]).toInt();
-        tx.visible = false;
+        int removeTxIndex = QJsonValue(command["id"]).toInt();
 
+        if (removeTxIndex <= 0)
+            return;
+
+        qWarning() << "[REMOVE TX] request removeTxIndex =" << removeTxIndex;
+
+        transmitter *removedTx = nullptr;
+
+        /*
+     * 1) Mark in all_transmitter_list
+     *    ยังไม่ delete object ทันที เพื่อเลี่ยง crash จาก signal/socket callback ที่อาจยังค้างอยู่
+     */
         Q_FOREACH(transmitter *_tx, all_transmitter_list)
         {
-            if(_tx->txIndex == tx.txIndex)
+            if (_tx && _tx->txIndex == removeTxIndex)
             {
-                _tx->visible = tx.visible;
-                break;
-            }
-        }
+                removedTx = _tx;
 
-        Q_FOREACH(transmitter *_tx, view_transmitter_list)
-        {
-            if(_tx->txIndex == tx.txIndex)
-            {
-                if (_tx->ipAddress != tx.ipAddress)
+                _tx->visible = false;
+                _tx->connectionStatus = false;
+                _tx->insertDataLogger = false;
+                _tx->insertLineSeries = false;
+                _tx->disconnectInsertLocked = true;
+
+                if (_tx->socketClient)
                 {
                     if (_tx->socketClient->isConnected)
+                    {
+                        qWarning() << "[REMOVE TX] close socket txIndex =" << _tx->txIndex;
                         _tx->socketClient->m_webSocket.close();
+                    }
+
+                    _tx->socketClient->isConnected = false;
                 }
-                _tx->visible = tx.visible;
+
                 break;
             }
         }
 
-        Q_FOREACH(role *_role, role_list)
+        if (!removedTx)
         {
-            int index = 0;
-            Q_FOREACH(int txIdInRole, _role->tx_list)
+            qWarning() << "[REMOVE TX] tx not found =" << removeTxIndex;
+            return;
+        }
+
+        /*
+     * 2) Remove from view_transmitter_list จริง ๆ
+     *    สำคัญมาก เพราะ timerProcess ใช้ list นี้
+     */
+        for (int i = view_transmitter_list.size() - 1; i >= 0; --i)
+        {
+            transmitter *_tx = view_transmitter_list.at(i);
+
+            if (_tx && _tx->txIndex == removeTxIndex)
             {
-                if (txIdInRole == tx.txIndex)
-                {
-                    _role->tx_list.removeAt(index);
-                    _role->tx_list.append(0);
-                }
-                index++;
+                qWarning() << "[REMOVE TX] remove from view_transmitter_list txIndex =" << removeTxIndex;
+                view_transmitter_list.removeAt(i);
             }
         }
 
-        sendAllTransmitterToQml(tx.txIndex);
-        sendAllTransmitterInfoToQml(tx.txIndex);
+        /*
+     * 3) Remove from current tx_list ด้วย
+     *    ไม่อย่างนั้น getMonitorPage / selectedRole อาจ rebuild กลับมาอีก
+     */
+        for (int i = 0; i < tx_list.size(); ++i)
+        {
+            if (tx_list[i] == removeTxIndex)
+            {
+                tx_list[i] = 0;
+            }
+        }
+
+        /*
+     * 4) Remove from every role slot
+     */
+        Q_FOREACH(role *_role, role_list)
+        {
+            if (!_role)
+                continue;
+
+            for (int i = 0; i < _role->tx_list.size(); ++i)
+            {
+                if (_role->tx_list[i] == removeTxIndex)
+                {
+                    _role->tx_list[i] = 0;
+                }
+            }
+        }
+
+        /*
+     * 5) Remove device IP from dashboard counter if exists
+     */
+        if (!removedTx->ipAddress.isEmpty())
+        {
+            while (dev.ip.removeOne(removedTx->ipAddress))
+            {
+                if (dev.connect > 0)
+                    dev.connect--;
+            }
+        }
+
+        /*
+     * 6) Update all_device / disconnect count ใหม่
+     */
+        dev.all_device = 0;
+
+        Q_FOREACH(role *r, role_list)
+        {
+            if (r && r->currentActive)
+            {
+                for (int i = 0; i < r->tx_list.size(); ++i)
+                {
+                    if (r->tx_list.at(i) != 0)
+                        dev.all_device++;
+                }
+
+                break;
+            }
+        }
+
+        dev.disconnect = dev.all_device - dev.connect;
+        if (dev.disconnect < 0)
+            dev.disconnect = 0;
+
+        /*
+     * 7) Notify UI
+     *    sendAllTransmitterToQml(removeTxIndex) ส่งตัวที่ถูกลบพร้อม visible=false
+     *    sendAllTransmitterInfoToQml(0) ส่งเฉพาะตัวที่ยังอยู่ ถ้าเราใส่ guard visible แล้ว
+     */
+        sendAllTransmitterToQml(removeTxIndex);
+        sendAllTransmitterInfoToQml(0);
         sendAllRoleToQml(0);
-        emit deleteTransmitterSignal(tx.txIndex);
+
+        QJsonObject pageObj;
+        pageObj.insert("menuID", "view_update_Page");
+        pageObj.insert("all_device", dev.all_device);
+        pageObj.insert("connect", dev.connect);
+        pageObj.insert("disconnect", dev.disconnect);
+        pageObj.insert("roleName", getRoleNameById(currentRoleSelected));
+
+        QString pageMsg = QString::fromUtf8(QJsonDocument(pageObj).toJson(QJsonDocument::Compact));
+        chatServer->broadcastMessage(pageMsg);
+
+        /*
+     * 8) Delete from database config
+     */
+        emit deleteTransmitterSignal(removeTxIndex);
+
+        /*
+     * 9) ถ้าระบบยังใช้ XML config อยู่ ควรเปิดไว้
+     *    เพราะ writeXMLConfigFile() เขียนเฉพาะ tx->visible == true
+     */
         // writeXMLConfigFile();
+
+        qWarning() << "[REMOVE TX] done removeTxIndex =" << removeTxIndex
+                   << "view_transmitter_list size =" << view_transmitter_list.size()
+                   << "all_transmitter_list size =" << all_transmitter_list.size();
     }
     else if (getCommand == "removeSNMP")
     {
         int id = QJsonValue(command["id"]).toInt();
-        sendOidListCommand(id);
+        qDebug() << "removeSNMP::" << id;
         emit deleteOidCommandById(id);
+        sendOidListCommand(id);
     }
     else if (getCommand == "updaterole")
     {
+        qDebug() << "updaterole";
         role updateRole;
         updateRole.id = QJsonValue(command["roleID"]).toInt();
         updateRole.name = QJsonValue(command["roleName"]).toString();
@@ -1589,6 +2229,7 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         {
             if(_role->id == updateRole.id)
             {
+                qDebug() << "updaterole step 1 it's okay";
                 _role->name = updateRole.name;
                 _role->tx_list.clear();
                 _role->tx_list.append(QJsonValue(command["txID1"]).toInt());
@@ -1617,18 +2258,18 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
 
                     if (_role->rs232Id1)
                     {
-                        system("systemctl restart iComSerialController1.service");
+                        // system("systemctl restart iComSerialController1.service");
                     }
                     else {
-                        system("systemctl stop iComSerialController1.service");
+                        // system("systemctl stop iComSerialController1.service");
                     }
 
                     if (_role->rs232Id2)
                     {
-                        system("systemctl restart iComSerialController2.service");
+                        // system("systemctl restart iComSerialController2.service");
                     }
                     else {
-                        system("systemctl stop iComSerialController2.service");
+                        // system("systemctl stop iComSerialController2.service");
                     }
                     QString message = QString("{"
                                               "\"menuID\"   :\"currentRoleSelected\", "
@@ -1643,6 +2284,7 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         {
             Q_FOREACH(transmitter *_tx, view_transmitter_list)
             {
+                qDebug() << "updaterole step 2 it's okay";
                 if (_tx->socketClient->isConnected)
                 {
                     _tx->socketClient->isConnected = false;
@@ -1667,6 +2309,7 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
             {
                 Q_FOREACH(int txId, tx_list)
                 {
+                    qDebug() << "updaterole step 3 it's okay";
                     Q_FOREACH(transmitter *tx, all_transmitter_list)
                     {
                         if ((txId != 0) & (txId == tx->txIndex))
@@ -1680,7 +2323,9 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
 
             sendAllTransmitterInfoToQml(0);
         }
+        qDebug() << "updaterole step 4 it's okay";
         sendAllRoleToQml(updateRole.id);
+        qDebug() << "updaterole step 5 it's okay";
         // writeXMLConfigFile();
     }
     else if (getCommand == "addrole")
@@ -1718,66 +2363,155 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
     }
     else if (getCommand == "removeRole")
     {
-        role removeRole;
-        removeRole.id = QJsonValue(command["id"]).toInt();
-        removeRole.visible = false;
+        int removeRoleId = QJsonValue(command["id"]).toInt();
+
+        if (removeRoleId <= 0)
+        {
+            qWarning() << "removeRole invalid id:" << removeRoleId;
+            return;
+        }
+
+        role *targetRole = nullptr;
+
+        /*
+     * Mark role as removed/invisible first.
+     * Do not remove from role_list yet because we still need to notify UI.
+     */
         Q_FOREACH(role *_role, role_list)
         {
-            if(_role->id == removeRole.id)
+            if (_role && _role->id == removeRoleId)
             {
-                _role->visible = removeRole.visible;
+                _role->visible = false;
                 _role->currentActive = false;
+                targetRole = _role;
                 break;
             }
         }
-        if (removeRole.id == currentRoleSelected)
+
+        if (!targetRole)
+        {
+            qWarning() << "removeRole role not found:" << removeRoleId;
+            return;
+        }
+
+        /*
+     * If removing the currently active role, stop monitoring the current view only.
+     * A Role/Site is only a grouping/mapping. Removing it must NOT hide or delete
+     * transmitter devices from the global transmitter list.
+     */
+        if (removeRoleId == currentRoleSelected)
         {
             Q_FOREACH(transmitter *_tx, view_transmitter_list)
             {
-                if (_tx->socketClient->isConnected)
+                if (!_tx)
+                    continue;
+
+                if (_tx->socketClient && _tx->socketClient->isConnected)
                 {
-                    _tx->socketClient->isConnected = false;
                     _tx->connectionStatus = false;
                     _tx->endLog = QDateTime::currentDateTime();
                     _tx->startLog = _tx->startConnect;
-                    _tx->log_eventDuration = _tx->endLog.toSecsSinceEpoch() - _tx->startLog.toSecsSinceEpoch();
-                    qDebug() << "removeRole myDatabase->insertDataLogger";
-                    // myDatabase->insertDataLogger(_tx->txIndex,_tx->fwdPowerWatt,_tx->fwdPowerDB,_tx->maxFwdPowerWatt,_tx->rwdPowerWatt,_tx->rwdPowerDB,_tx->vswr,_tx->connectionStatus,_tx->stationName,_tx->frequency,_tx->log_eventDuration,_tx->startLog.toString("yyyy-MM-dd hh:mm:ss"),_tx->endLog.toString("yyyy-MM-dd hh:mm:ss"));
+                    _tx->log_eventDuration =
+                        _tx->endLog.toSecsSinceEpoch() - _tx->startLog.toSecsSinceEpoch();
+
+                    qDebug() << "removeRole close transmitter socket:"
+                             << "txIndex =" << _tx->txIndex
+                             << "duration =" << _tx->log_eventDuration;
+
+                    /*
+                 * If you want to save datalogger when role is removed,
+                 * enable this again after confirming DB schema/signature.
+                 */
+                    // myDatabase->insertDataLogger(
+                    //     _tx->txIndex,
+                    //     _tx->fwdPowerWatt,
+                    //     _tx->fwdPowerDB,
+                    //     _tx->maxFwdPowerWatt,
+                    //     _tx->rwdPowerWatt,
+                    //     _tx->rwdPowerDB,
+                    //     _tx->vswr,
+                    //     _tx->connectionStatus,
+                    //     _tx->stationName,
+                    //     _tx->frequency,
+                    //     _tx->log_eventDuration,
+                    //     _tx->startLog.toString("yyyy-MM-dd hh:mm:ss"),
+                    //     _tx->endLog.toString("yyyy-MM-dd hh:mm:ss")
+                    // );
+
                     _tx->socketClient->m_webSocket.close();
+                    _tx->socketClient->isConnected = false;
                 }
-                if (_tx->visible)
-                {
-                    _tx->visible=false;
-                    sendAllTransmitterInfoToQml(_tx->txIndex);
-                    _tx->visible=true;
-                }
+
+                /*
+             * Important:
+             * Do NOT set _tx->visible = false here.
+             * visible=false means "delete/hide transmitter device" for the frontend.
+             * Removing a Site must only detach the mapping, not remove the device.
+             */
+                _tx->insertDataLogger = false;
+                _tx->insertLineSeries = false;
+                _tx->disconnectInsertLocked = false;
             }
+
             view_transmitter_list.clear();
+            tx_list.clear();
+            dev.ip.clear();
+            dev.all_device = 0;
+            dev.connect = 0;
+            dev.disconnect = 0;
+
             currentRoleSelected = -1;
-            // system("systemctl stop iComSerialController1.service");
-            // system("systemctl stop iComSerialController2.service");
+            emit updateRoleSelectionSignal(currentRoleSelected);
+
             QString message = QString("{"
                                       "\"menuID\"   :\"currentRoleSelected\", "
                                       "\"id\"       :%1 }").arg(currentRoleSelected);
-            emit cppCommand(message);
-        }
-        sendAllRoleToQml(removeRole.id);
 
-        Q_FOREACH(role *_role, role_list)
-        {
-            if(_role->id == removeRole.id)
-            {
-                role_list.removeOne(_role);
-                emit deleteRoleSignal(_role->id);
-                break;
-            }
+            emit cppCommand(message);
+            chatServer->broadcastMessage(message);
+
+            QJsonObject pageObj;
+            pageObj.insert("menuID", "view_update_Page");
+            pageObj.insert("roleName", "");
+            pageObj.insert("all_device", 0);
+            pageObj.insert("connect", 0);
+            pageObj.insert("disconnect", 0);
+
+            const QString pageMsg =
+                QString::fromUtf8(QJsonDocument(pageObj).toJson(QJsonDocument::Compact));
+
+            emit cppCommand(pageMsg);
+            chatServer->broadcastMessage(pageMsg);
         }
+
+        /*
+     * Notify frontend that this role is invisible/removed.
+     * Frontend should remove the role element if visible == false / 0.
+     */
+        sendAllRoleToQml(removeRoleId);
+
+        /*
+     * Remove role from internal list after UI notification.
+     */
+        role_list.removeAll(targetRole);
+
+        emit deleteRoleSignal(removeRoleId);
+
+        /*
+     * Optional:
+     * If role objects are heap allocated and no other owner deletes them,
+     * you should delete it to prevent memory leak.
+     *
+     * Use only if role is not QObject with parent ownership.
+     */
+        // delete targetRole;
+
         // writeXMLConfigFile();
     }
     else if (getCommand == "selectedRole")
     {
-        system("systemctl stop iComSerialController1.service");
-        system("systemctl stop iComSerialController2.service");
+        // system("systemctl stop iComSerialController1.service");
+        // system("systemctl stop iComSerialController2.service");
         testDataLoggerTimer->stop();
         if (currentRoleSelected != QJsonValue(command["id"]).toInt())
         {
@@ -1859,16 +2593,40 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
     }
     else if (getCommand == ("updateLocalNetwork"))
     {
-        quint8 dhcpmethod =  QString(QJsonValue(command["dhcpmethod"]).toString()).contains("true");
-        QString ipaddress =  QJsonValue(command["ipaddress"]).toString();
-        QString subnet =  QJsonValue(command["subnet"]).toString();
-        QString gateway =  QJsonValue(command["gateway"]).toString();
-        QString pridns =  QJsonValue(command["pridns"]).toString();
-        QString secdns =  QJsonValue(command["secdns"]).toString();
+        // รองรับทั้ง network page เดิมและหน้า Wi‑Fi ที่ส่ง menuID เดียวกันมา
+        quint8 dhcpmethod = QString(QJsonValue(command["dhcpmethod"]).toString()).contains("true");
+        QString ipaddress = QJsonValue(command["ipaddress"]).toString();
+        QString subnet = QJsonValue(command["subnet"]).toString();
+        QString gateway = QJsonValue(command["gateway"]).toString();
+        QString pridns = QJsonValue(command["pridns"]).toString();
+        QString secdns = QJsonValue(command["secdns"]).toString();
         QString phyNetworkName = QJsonValue(command["phyNetworkName"]).toString();
+
         qDebug() << dhcpmethod << ipaddress << subnet << gateway << pridns << secdns << " phyNetworkName:" << phyNetworkName;
         qDebug() << "updateLocalNetwork::" << qmlJson;
-        updateNetwork(dhcpmethod, ipaddress, subnet, gateway, pridns, secdns, phyNetworkName);
+
+        if (phyNetworkName == "wlan0") {
+            // ฝั่ง Wi‑FiManager ใช้ menuID configureWifi โดยตรง
+            QJsonObject obj;
+            obj.insert("menuID", "configureWifi");
+            obj.insert("ipaddress", ipaddress);
+            obj.insert("subnet", subnet);
+            obj.insert("gateway", gateway.isEmpty() ? "0.0.0.0" : gateway);
+            obj.insert("pridns", pridns.isEmpty() ? "0.0.0.0" : pridns);
+            obj.insert("secdns", secdns.isEmpty() ? "0.0.0.0" : secdns);
+            obj.insert("phyNetworkName", phyNetworkName);
+            const QString message = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+
+            // ส่งให้ Wi‑FiManager ถ้ามี service ทำงานอยู่
+            if (!sendToWiFiManager(message)) {
+                // fallback: ใช้ logic เดิมในแอป ถ้า service ยังไม่พร้อม
+                updateNetwork(dhcpmethod, ipaddress, subnet, gateway, pridns, secdns, phyNetworkName);
+            }
+        }
+        else {
+            // network ทั่วไปยังใช้ flow เดิมของโปรแกรม
+            updateNetwork(dhcpmethod, ipaddress, subnet, gateway, pridns, secdns, phyNetworkName.isEmpty() ? "eth0" : phyNetworkName);
+        }
     }
     else if (getCommand == ("updateLocalNetworkHotspot"))
     {
@@ -1882,7 +2640,7 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         QString password =  QJsonValue(command["password"]).toString();
         QString phyNetworkName = QJsonValue(command["phyNetworkName"]).toString();
         qDebug() << dhcpmethod << ipaddress << subnet << gateway << ssid << password << " phyNetworkName:" << phyNetworkName;
-        qDebug() << "updateLocalNetwork::" << qmlJson;
+        qDebug() << "updateLocalNetworkHotspot::" << qmlJson;
 
         QJsonDocument jsonDoc;
         QJsonObject Param;
@@ -1892,10 +2650,10 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         Param.insert("gateway", gateway.isEmpty() ? "0.0.0.0" : gateway);
         Param.insert("ssid", ssid);
         Param.insert("pwd", password);
+        pwdHotspot = password;
         jsonDoc.setObject(Param);
         QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-        if (chatServer->HotspotManagerSocketClients != Q_NULLPTR)
-            chatServer->sendMessageToHotspot(message);
+        sendToHotspotManager(message);
         updateNetwork(dhcpmethod, ipaddress, subnet, gateway.isEmpty() ? "0.0.0.0" : gateway, pridns.isEmpty()   ? "0.0.0.0" : pridns, secdns.isEmpty()   ? "0.0.0.0" : secdns, phyNetworkName);
 
         jsonDoc = QJsonDocument();
@@ -1909,31 +2667,29 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
     }
     else if (getCommand == ("updateLocalNetworkWifi"))
     {
-        quint8 dhcpmethod =  QString(QJsonValue(command["dhcpmethod"]).toString()).contains("true");
-        QString ipaddress =  QJsonValue(command["ipaddress"]).toString();
-        QString subnet =  QJsonValue(command["subnet"]).toString();
-        QString gateway =  QJsonValue(command["gateway"]).toString();
-        QString pridns =  QJsonValue(command["pridns"]).toString();
-        QString secdns =  QJsonValue(command["secdns"]).toString();
+        quint8 dhcpmethod = QString(QJsonValue(command["dhcpmethod"]).toString()).contains("true");
+        QString ipaddress = QJsonValue(command["ipaddress"]).toString();
+        QString subnet = QJsonValue(command["subnet"]).toString();
+        QString gateway = QJsonValue(command["gateway"]).toString();
+        QString pridns = QJsonValue(command["pridns"]).toString();
+        QString secdns = QJsonValue(command["secdns"]).toString();
         QString phyNetworkName = QJsonValue(command["phyNetworkName"]).toString();
         qDebug() << dhcpmethod << ipaddress << subnet << gateway << pridns << secdns << " phyNetworkName:" << phyNetworkName;
-        qDebug() << "updateLocalNetwork::" << qmlJson;
+        qDebug() << "updateLocalNetworkWifi::" << qmlJson;
 
-        updateNetwork(dhcpmethod, ipaddress, subnet, gateway, pridns, secdns, phyNetworkName);
-        // QJsonDocument jsonDoc;
-        // QJsonObject Param;
-        // Param.insert("menuID", "configureWifi");
-        // Param.insert("ipaddress", ipaddress);
-        // Param.insert("subnet", subnet);
-        // Param.insert("gateway", gateway.isEmpty() ? "0.0.0.0" : gateway);
-        // Param.insert("pridns", pridns);
-        // Param.insert("secdns", secdns);
-        // Param.insert("phyNetworkName", phyNetworkName);
-        // jsonDoc.setObject(Param);
-        // QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-        // if (chatServer->WiFiManagerSocketClients != Q_NULLPTR)
-        //     chatServer->sendMessageToWifi(message);
-        // updateNetwork(dhcpmethod, ipaddress, subnet, gateway.isEmpty() ? "0.0.0.0" : gateway, pridns.isEmpty()   ? "0.0.0.0" : pridns, secdns.isEmpty()   ? "0.0.0.0" : secdns, phyNetworkName);
+        QJsonObject obj;
+        obj.insert("menuID", "configureWifi");
+        obj.insert("ipaddress", ipaddress);
+        obj.insert("subnet", subnet);
+        obj.insert("gateway", gateway.isEmpty() ? "0.0.0.0" : gateway);
+        obj.insert("pridns", pridns.isEmpty() ? "0.0.0.0" : pridns);
+        obj.insert("secdns", secdns.isEmpty() ? "0.0.0.0" : secdns);
+        obj.insert("phyNetworkName", phyNetworkName.isEmpty() ? "wlan0" : phyNetworkName);
+        const QString message = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+
+        if (!sendToWiFiManager(message)) {
+            updateNetwork(dhcpmethod, ipaddress, subnet, gateway, pridns, secdns, phyNetworkName.isEmpty() ? "wlan0" : phyNetworkName);
+        }
     }
     else if (getCommand == ("getNetworkInfo"))
     {
@@ -2031,9 +2787,8 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         qDebug() << "C++ hotspotFound::" << qmlJson;
         emit cppCommand(qmlJson);
     }
-    else if ((getCommand == "selectNetwork") || (getCommand == "clearScan") || (getCommand == "disconnectwifi") || (getCommand == "forgotwifi") || (getCommand == "wifiToggle")){
-        if (chatServer->WiFiManagerSocketClients != Q_NULLPTR)
-            chatServer->WiFiManagerSocketClients->sendTextMessage(qmlJson);
+    else if ((getCommand == "selectNetwork") || (getCommand == "clearScan") || (getCommand == "disconnectwifi") || (getCommand == "forgotwifi") || (getCommand == "wifiToggle") || (getCommand == "getWiFiPage")){
+        sendToWiFiManager(qmlJson);
         emit cppCommand(qmlJson);
         // qDebug() << "C++ WiFi getCommand" << qmlJson;
     }
@@ -2050,49 +2805,64 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         systemAndNetwork->currentSsidName = currentSsidName;
     }
     else if((getCommand == "onwifi")){
-        // system("systemctl stop HotspotManager.service");
-        // system("systemctl start WiFiManagerWithNMCli.service");
+        // ไม่ toggle state ใน QML ทันที ให้รอ backend ตอบกลับด้วย onWiFi/offWiFi
         qDebug() << "onwifi qmlJson:" << qmlJson;
-        if (chatServer->WiFiManagerSocketClients != Q_NULLPTR){
-            chatServer->sendMessageToWifi(qmlJson);
-            qDebug() << "onwifi qmlJson:" << qmlJson;
-        }
+        sendToWiFiManager(qmlJson);
     }
     else if((getCommand == "offwifi")){
-        // system("systemctl stop WiFiManagerWithNMCli.service");
         qDebug() << "offwifi qmlJson:" << qmlJson;
-        if (chatServer->WiFiManagerSocketClients != Q_NULLPTR){
-            chatServer->sendMessageToWifi(qmlJson);
-            qDebug() << "offwifi qmlJson:" << qmlJson;
-        }
-
-        QJsonDocument jsonDoc;
-        QJsonObject Param;
-        Param.insert("menuID", "clearScan");
-        jsonDoc.setObject(Param);
-        QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-        emit cppCommand(message);
+        sendToWiFiManager(qmlJson);
+        emitClearWifiScanToQml();
     }
     else if(getCommand == "offHotspot"){
-        // system("systemctl stop HotspotManager.service");
-        if (chatServer->HotspotManagerSocketClients != Q_NULLPTR)
-            chatServer->sendMessageToHotspot(qmlJson);
+        sendToHotspotManager(qmlJson);
+        QJsonObject obj;
+        obj.insert("menuID", "offwifi");
+        QString msg = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        sendToWiFiManager(msg);
+        emitClearWifiScanToQml();
     }
     else if(getCommand == "onHotspot"){
-        // system("systemctl stop WiFiManagerWithNMCli.service");
-        // system("systemctl start HotspotManager.service");
-        if (chatServer->HotspotManagerSocketClients != Q_NULLPTR)
-            chatServer->sendMessageToHotspot(qmlJson);
+        sendToHotspotManager(qmlJson);
+        QJsonObject obj;
+        obj.insert("menuID", "offwifi");
+        QString msg = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        sendToWiFiManager(msg);
+        emitClearWifiScanToQml();
+    }
+    else if(getCommand == "offhotspot"){
+        // qDebug() << "offhotspot" << qmlJson;
+        cppCommand(qmlJson);
+        // QJsonObject obj;
+        // obj.insert("menuID", "offwifi");
+        // QString msg = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        // sendToWiFiManager(msg);
+        // emitClearWifiScanToQml();
+    }
+    else if(getCommand == "onhotspot"){
+        // qDebug() << "onhotspot" << qmlJson;
+        cppCommand(qmlJson);
+        // QJsonObject obj;
+        // obj.insert("menuID", "offwifi");
+        // QString msg = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        // sendToWiFiManager(msg);
+        // emitClearWifiScanToQml();
     }
     else if(getCommand == "onWiFi"){
-        // system("systemctl stop HotspotManager.service");
-        if (chatServer->WiFiManagerSocketClients != Q_NULLPTR)
-            chatServer->sendMessageToWifi(qmlJson);
+        // emitClearWifiScanToQml();
+        cppCommand(qmlJson);
+        // QJsonObject obj;
+        // obj.insert("menuID", "offHotspot");
+        // QString msg = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        // sendToHotspotManager(msg);
     }
     else if(getCommand == "offWiFi"){
-        // system("systemctl stop HotspotManager.service");
-        if (chatServer->WiFiManagerSocketClients != Q_NULLPTR)
-            chatServer->sendMessageToWifi(qmlJson);
+        // emitClearWifiScanToQml();
+        cppCommand(qmlJson);
+        // QJsonObject obj;
+        // obj.insert("menuID", "offHotspot");
+        // QString msg = QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact));
+        // sendToHotspotManager(msg);
     }
     else if(getCommand == "ChangePassword"){
 
@@ -2118,9 +2888,24 @@ void MainWindow::cppSubmitTextFiled(QString qmlJson)
         QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
         emit updateNetworkSignal(3,"Hotspot",Hotspot.dhcpmethod,Hotspot.ipaddress,Hotspot.subnet,Hotspot.gateway,Hotspot.pridns,Hotspot.secdns);
         qDebug() << "HotspotManagerSocketClients ssidNameHotspot:" << message;
-        if (chatServer->HotspotManagerSocketClients != Q_NULLPTR)
-            chatServer->sendMessageToHotspot(message);
+        sendToHotspotManager(message);
         emit cppCommand(message);
+    }
+    else if(getCommand == "setLocation"){
+        qDebug() << "cpp qml manage updateNTPServer:" << qmlJson;
+        QString loc = command["location"].toString();
+        setLocation(loc);
+        QString message = QString("{\"menuID\":\"system\", \"SwVersion\":\"%1\", \"HwVersion\":\"%2\", \"dateTimeMethod\":\"%3\", \"ntpServer\":\"%4\", \"location\":\"%5\"}")
+                              .arg(SwVersion).arg(HwVersion).arg(1).arg(ntpServer).arg(timeLocation);
+        chatServer->broadcastMessage(message);
+    }
+    else if(getCommand == "updateNTPServer"){
+        qDebug() << "cpp qml manage updateNTPServer:" << qmlJson;
+        QString ntpIp = command["ntpServer"].toString();
+        updateNTPServer(ntpIp);
+        QString message = QString("{\"menuID\":\"system\", \"SwVersion\":\"%1\", \"HwVersion\":\"%2\", \"dateTimeMethod\":\"%3\", \"ntpServer\":\"%4\", \"location\":\"%5\"}")
+                              .arg(SwVersion).arg(HwVersion).arg(1).arg(ntpServer).arg(timeLocation);
+        chatServer->broadcastMessage(message);
     }
     else {
         qDebug() << "main else " << qmlJson;
@@ -2157,7 +2942,7 @@ void MainWindow::updateNetwork(quint8 DHCP, QString LocalAddress, QString Netmas
     else{
         if(phyNetworkName == "Hotspot")
             ;
-            // systemAndNetwork->setStaticIpAddr3(LocalAddress,Netmask,Gateway,DNS1,DNS2,"wlan0");
+        // systemAndNetwork->setStaticIpAddr3(LocalAddress,Netmask,Gateway,DNS1,DNS2,"wlan0");
         else if (phyNetworkName == "eth0")
             systemAndNetwork->setStaticIpAddr3(LocalAddress,Netmask,Gateway,DNS1,DNS2,phyNetworkName);
         else if (phyNetworkName == "wlan0")
@@ -2314,18 +3099,18 @@ void MainWindow::readXMLConfigFile()
                                 tx_list = newrole->tx_list;
                                 if (newrole->rs232Id1)
                                 {
-                                    system("systemctl restart iComSerialController1.service");
+                                    // system("systemctl restart iComSerialController1.service");
                                 }
                                 else {
-                                    system("systemctl stop iComSerialController1.service");
+                                    // system("systemctl stop iComSerialController1.service");
                                 }
 
                                 if (newrole->rs232Id2)
                                 {
-                                    system("systemctl restart iComSerialController2.service");
+                                    // system("systemctl restart iComSerialController2.service");
                                 }
                                 else {
-                                    system("systemctl stop iComSerialController2.service");
+                                    // system("systemctl stop iComSerialController2.service");
                                 }
                             }
                             // qDebug() << "role_list tx_list" << role_list.size() << tx_list.size();

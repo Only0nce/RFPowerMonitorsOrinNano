@@ -48,6 +48,12 @@ void SocketClient::onConnected()
     message = QString();
     message = QString("{\"menuID\":\"getSystemPage\"}");
     m_webSocket.sendTextMessage(message);
+    message = QString("{\"menuID\":\"getRxSnmpConfig\"}");
+    m_webSocket.sendTextMessage(message);
+    message = QString("{\"menuID\":\"getRxSnmpProfiles\"}");
+    m_webSocket.sendTextMessage(message);
+    message = QString("{\"menuID\":\"getRadioWsConfig\"}");
+    m_webSocket.sendTextMessage(message);
 }
 //! [onConnected]
 

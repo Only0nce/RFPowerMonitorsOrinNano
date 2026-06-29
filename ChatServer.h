@@ -93,6 +93,7 @@ signals:
     void getMonitorPage(QWebSocket *pSender);
     void getNetworkPage(QWebSocket *pSender);
     void getThruLan(QWebSocket *pSender);
+    void getOid(QWebSocket *pSender);
     void getRole(QWebSocket *pSender);
     void getSystemPage(QWebSocket *pSender);
     void updateTransmitter(QString message);
@@ -117,6 +118,9 @@ private:
     QWebSocket *newSocket;
     QWebSocket *iComSerial_THS1;
     QWebSocket *iComSerial_THS2;
+
+    // Helper: ใช้เช็ค socket ก่อนส่งข้อความ เพื่อกัน null pointer และส่งตอน socket ยังไม่ connected
+    bool isSocketReady(QWebSocket *socket) const;
 };
 
 #endif //CHATSERVER_H

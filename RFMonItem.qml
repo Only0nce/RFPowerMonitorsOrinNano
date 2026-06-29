@@ -55,6 +55,10 @@ Item {
         return Math.abs(v) > 150 ? 0 : v;    // เกิน ±150 dBm ปัดเป็น 0
     }
 
+    function updateTitle() {
+        title.text = displayTitle
+    }
+
     // ---- ของเดิม (คงโครงสร้างและ API) ----
     property string colorPink : "#E91E63" // legacy (ไม่ใช้)
     property alias _setRFPWRH: _setRFPWRH
@@ -63,7 +67,17 @@ Item {
     property alias comboBoxSqlLevel: comboBoxSqlLevel
     property alias setMEMCHInc: setMEMCHInc
     property alias setMEMCHDec: setMEMCHDec
-    property string name: _stationName + " " + (_frequency/1e6).toFixed(4) + " MHz"
+    property string displayStationName: (_stationName !== undefined && _stationName !== null) ? String(_stationName) : ""
+    property real displayFrequency: Number(_frequency)
+
+    property string displayTitle: {
+        var station = (displayStationName !== undefined && displayStationName !== null)
+                      ? String(displayStationName) : ""
+        var freq = Number(displayFrequency)
+        if (!isFinite(freq) || freq <= 0)
+            return station
+        return station + " " + (freq / 1e6).toFixed(4) + " MHz"
+    }
     property real listSize: 4
     property real _rssi: -130
     property real _radioTemp: 0
@@ -132,21 +146,23 @@ Item {
       ignoreUnknownSignals: true
       function onRfMonitor(txId) {
         if (txId === currentTxIDsettingup) {
+            console.log("onRfMonitor currentTxIDsettingup", currentTxIDsettingup)
           refreshOnRFMonitor();
         }
       }
     }
 
     function refreshOnRFMonitor() {
-        // 1) ใช้ค่าจากพร็อพฯ ของ delegate เอง (ไม่แตะ listTx)
+        // 1) ใช้ค่าจากพร็อพฯ ของ delegate เอง
         rssiBoxText.color  = (_alertRssiInterlock  || _warningRssiInterlock ) ? cText : cSubtle
         vswrBoxText.color  = (_alertVSWRInterlock  || _warningVSWRInterlock ) ? cText : cSubtle
         powerBoxText.color = (_alertPowerInterlock || _warningPowerInterlock) ? cText : cSubtle
 
-        // ชื่อหัว
-        title.text = _frequency == 0 ? _stationName : name
+        // default ใช้ค่าของ delegate ก่อน
+        displayStationName = (_stationName !== undefined && _stationName !== null) ? String(_stationName) : ""
+        displayFrequency   = Number(_frequency)
 
-        // 2) ตั้ง threshold จาก listTransmitter (มี/ไม่มีก็ไม่พัง)
+        // 2) ตั้ง threshold + override title จาก listTransmitter
         try {
             var hasWindow = (typeof window !== "undefined" && window)
             var canFind   = hasWindow && (typeof window.checkCurrentTransmitterList === "function")
@@ -167,10 +183,20 @@ Item {
 
                 vswrProgressBar.strengthRed       = Number(t.alertVSWR)
                 vswrProgressBar.strengthYellow    = Number(t.warningVSWR)
+
+                // ใช้ค่าจาก model ถ้ามี
+                if (t.name !== undefined && t.name !== null && t.name !== "")
+                    displayStationName = String(t.name)
+
+                if (t.freq !== undefined && t.freq !== null && isFinite(Number(t.freq)))
+                    displayFrequency = Number(t.freq)
             }
         } catch (e) {
             console.warn("refreshOnRFMonitor thresholds:", e)
         }
+
+        // 3) อัปเดต title หลังได้ค่าครบแล้ว
+        updateTitle()
     }
 
     on_MchSELChanged: currentMEMCH = _mchSEL
@@ -199,7 +225,9 @@ Item {
     }
 
     Component.onCompleted: {
-        title.text = _frequency == 0 ? _stationName : name
+        displayStationName = (_stationName !== undefined && _stationName !== null) ? String(_stationName) : ""
+        displayFrequency   = Number(_frequency)
+        updateTitle()
 
         var currentTransmitterIndex = checkCurrentTransmitterList(currentTxIDsettingup)
         if(currentTransmitterIndex === 0){
@@ -214,15 +242,6 @@ Item {
 
         vswrProgressBar.strengthRed = listTransmitter.get(currentTransmitterIndex).alertVSWR
         vswrProgressBar.strengthYellow = listTransmitter.get(currentTransmitterIndex).warningVSWR
-
-        // console.log("currentTransmitterIndex:",currentTransmitterIndex)
-        // console.log("progress_fwd_power.strengthRed:",progress_fwd_power.strengthRed)
-        // console.log("progress_fwd_power.strengthYellow:",progress_fwd_power.strengthYellow)
-        // console.log("rssiProgressBar.strengthRed:",rssiProgressBar.strengthRed)
-        // console.log("rssiProgressBar.strengthYellow:",rssiProgressBar.strengthYellow)
-        // console.log("vswrProgressBar.strengthRed:",vswrProgressBar.strengthRed)
-        // console.log("vswrProgressBar.strengthYellow:",vswrProgressBar.strengthYellow)
-        // console.log("rssi:",_rssi)
     }
 
     on_RssiChanged: {
@@ -237,12 +256,13 @@ Item {
     }
 
     on_StationNameChanged: {
-        name = _stationName + " " + (_frequency/1e6).toFixed(4) + " MHz"
-        title.text = _frequency == 0 ? _stationName : name
+        displayStationName = (_stationName !== undefined && _stationName !== null) ? String(_stationName) : ""
+        updateTitle()
     }
+
     on_FrequencyChanged: {
-        name = _stationName + " " + (_frequency/1e6).toFixed(4) + " MHz"
-        title.text = _frequency == 0 ? _stationName : name
+        displayFrequency = Number(_frequency)
+        updateTitle()
     }
 
     DropShadow {

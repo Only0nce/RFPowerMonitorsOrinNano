@@ -2,8 +2,8 @@
 #define MAINWINDOW_H
 #define XMLFILECONFIG "/etc/RFPowerMonitor/RFPowerMonitor.xml"
 
-#define SWVERSION "03092025 V1.2"
-#define HWVERSION "iVeweNano V2 2025"
+#define SWVERSION "22042026 V1"
+#define HWVERSION "iVeweNano 2026"
 #include <QObject>
 #include <QtCore>
 #include <QDebug>
@@ -33,7 +33,7 @@
 #define GPIO07  41     //"389"		//GPIO33_PG.06		tegra234-gpio = (06*8)+6 = 54
 #define GPIO08  102     //"450"		//GPIO33_PQ.02		tegra234-gpio = (15*8)+2 = 122 // NV_THERM_FAN_TACH0
 #define GPIO09	144    //"492"		//GPIO33_PAC.06		tegra234-gpio = (24*8)+6 = 198
-#define GPIO10	25   //"341"		//GPIO33_PEE.02		tegra234-gpio-aon = (04*8)+2 = 34
+#define GPIO10	25   //"341"		//GPIO33_PEE.02		tegra234-gpio-aon = (04*8)+2 = 34 //มีปัญหา
 #define GPIO11	106     //"454"		//GPIO33_PQ.06		tegra234-gpio = (15*8)+6 = 126
 #define GPIO12	85     //"433"		//GPIO33_PN.01		tegra234-gpio = (13*8)+1 = 105
 #define GPIO13  43     //"391"		//GPIO33_PH.00		tegra234-gpio = (07*8)+0 = 56
@@ -51,24 +51,76 @@ class MainWindow : public QObject
 public:
     explicit MainWindow(QObject *parent = nullptr);
     ~MainWindow();
-    struct OidCommand
-    {
-        int id=0;
-        QString name="";
-        QString freq="";
-        QString rssi="";
-        int visible=0;
+    struct OidCommand {
+        int     id;
+        QString name;
+        bool    hasRxRadio;
+        QString ip;
+        QString oidFrequency;
+        QString oidRssi;
+        QString oidStatus;
+        QString oidSqlLevel;
+        QString snmpCommunity;
+        QString snmpPort;
+        int     pollInterval;
+        bool    visible;
+
+        QString toDebugString() const
+        {
+            return QString(
+                       "OidCommand { "
+                       "id=%1, "
+                       "name=\"%2\", "
+                       "hasRxRadio=%3, "
+                       "ip=%4, "
+                       "oidFrequency=%5, "
+                       "oidRssi=%6, "
+                       "oidStatus=%7, "
+                       "oidSqlLevel=%8, "
+                       "snmpCommunity=%9, "
+                       "snmpPort=%10, "
+                       "pollInterval=%11, "
+                       "visible=%12 "
+                       "}"
+                       )
+                .arg(id)
+                .arg(name)
+                .arg(hasRxRadio)
+                .arg(ip)
+                .arg(oidFrequency)
+                .arg(oidRssi)
+                .arg(oidStatus)
+                .arg(oidSqlLevel)
+                .arg(snmpCommunity)
+                .arg(snmpPort)
+                .arg(pollInterval)
+                .arg(visible);
+        }
+
+        void debugPrint() const
+        {
+            qDebug().noquote() << "debug all value oid << " << toDebugString();
+        }
+
     };
+
     QList<OidCommand> oidList;
 
 
 signals:
+    void sendMessageToWifi(QString);
     void snmpget(const QString &ipAddress, const QString &community, const QString &oidStr, int timeoutMs);
     void socketClientsendMessage(QString);
     void cppCommand(QVariant jsonMsg);
     void sentToserial(QString qmlJson,QString ttyTHSx);
-    void insertOidCommand(int id, QString name, QString freq, QString rssi);
-    void updateOidCommand(int id, QString name, QString freq, QString rssi);
+    void insertOidCommand(int id, QString name, bool hasRxRadio, QString ip,
+                          QString oidFrequency, QString oidRssi,
+                          QString oidStatus, QString oidSqlLevel,
+                          QString snmpCommunity, QString snmpPort, int pollInterval);
+    void updateOidCommand(int id, QString name, bool hasRxRadio, QString ip,
+                          QString oidFrequency, QString oidRssi,
+                          QString oidStatus, QString oidSqlLevel,
+                          QString snmpCommunity, QString snmpPort, int pollInterval);
     void deleteOidCommandById(int id);
 
     void updateRoleSignal(int id, const QString &rolename, const QList<int> &txIDs, int rs232Id1, int rs232Id2);
@@ -102,13 +154,20 @@ private:
     newGPIOClass *WifiPin,*Wifiwake,*Wifidis,*Wifiact;
     // GPIOClass *BacklightDisplay;
 
+
     QString ssidNameHotspot="";
+    QString pwdHotspot="iView2025";
     bool PTT = false;
     bool state_online = false;
     bool state_offline = false;
     QString lineToken = "/etc/lineToken";
 
     QString currentSsidName;
+    // Helper สำหรับส่งข้อความไป service Wi‑Fi / Hotspot แบบปลอดภัย
+    bool sendToWiFiManager(const QString &message);
+    bool sendToHotspotManager(const QString &message);
+    void emitClearWifiScanToQml();
+
     void readXMLConfigFile();
     void writeXMLConfigFile();
     void sendOidListCommand(int id);
@@ -158,6 +217,7 @@ private:
         int webIndex = 0;
         bool visible = true;
         bool insertDataLogger = false;
+        bool disconnectInsertLocked = false;
         bool insertLineSeries = false;
         QString ipAddress = "";
         double log_fwdPowerWatt = 0;
@@ -191,6 +251,12 @@ private:
                 changed = true;
                 last_state = current_state;
                 current_state = new_state;
+                qWarning() << "last_state -> " << last_state
+                           << " new_state -> " << new_state;
+                if(new_state == true){
+                    disconnectInsertLocked = false;
+                    qWarning() << "disconnectInsertLocked -> " << disconnectInsertLocked;
+                }
             }
             else{
                 // changed = false;
@@ -206,11 +272,76 @@ private:
         double warningRssi;
         double alertVSWR;
         double warningVSWR;
-        int rssiReceive;
+        double rssiReceive;
         double VSWRReceive;
         int alertPowerWatt = 0;
         int warningPowerWatt = 0;
         int interval;
+
+        QString toDebugString() const
+        {
+            return QString(
+                       "transmitter { "
+                       "txIndex=%1, "
+                       "stationName=\"%2\", "
+                       "ipAddress=%3, "
+                       "frequency=%4, "
+                       "connectionStatus=%5, "
+                       "visible=%6, "
+                       "fwdPowerWatt=%7, "
+                       "fwdPowerDB=%8, "
+                       "rwdPowerWatt=%9, "
+                       "rwdPowerDB=%10, "
+                       "vswr=%11, "
+                       "rssiReceive=%12, "
+                       "VSWRReceive=%13, "
+                       "alertPowerWatt=%14, "
+                       "warningPowerWatt=%15, "
+                       "alertRssi=%16, "
+                       "warningRssi=%17, "
+                       "alertVSWR=%18, "
+                       "warningVSWR=%19, "
+                       "receive_enable=%20, "
+                       "receive_ipaddress=%21, "
+                       "oid=%22, "
+                       "interval=%23, "
+                       "count_receive=%24, "
+                       "socketClient=%25, "
+                       "lastMessage=%26 "
+                       "}"
+                       )
+                .arg(txIndex)
+                .arg(stationName)
+                .arg(ipAddress)
+                .arg(frequency)
+                .arg(connectionStatus)
+                .arg(visible)
+                .arg(fwdPowerWatt, 0, 'f', 3)
+                .arg(fwdPowerDB, 0, 'f', 3)
+                .arg(rwdPowerWatt, 0, 'f', 3)
+                .arg(rwdPowerDB, 0, 'f', 3)
+                .arg(vswr, 0, 'f', 3)
+                .arg(rssiReceive)
+                .arg(VSWRReceive, 0, 'f', 3)
+                .arg(alertPowerWatt)
+                .arg(warningPowerWatt)
+                .arg(alertRssi, 0, 'f', 3)
+                .arg(warningRssi, 0, 'f', 3)
+                .arg(alertVSWR, 0, 'f', 3)
+                .arg(warningVSWR, 0, 'f', 3)
+                .arg(receive_enable)
+                .arg(receive_ipaddress)
+                .arg(oid)
+                .arg(interval)
+                .arg(count_receive)
+                .arg(socketClient ? "not null" : "null")
+                .arg(lastMessage.isValid() ? lastMessage.toString("yyyy-MM-dd HH:mm:ss") : "invalid");
+        }
+
+        void debugPrint() const
+        {
+            qDebug().noquote() << "debugPrint() << " << toDebugString();
+        }
     };
 
     struct role
@@ -272,6 +403,9 @@ private:
     deviceRcms dev;
     QString pwdMonitor="";
     int logout=0;
+    QString getRoleNameById(int id);
+    int oldOid=0,newOid=0;
+    bool updateToQmlVariable=false;
 
 public slots:
     void connected(QString);
@@ -286,6 +420,7 @@ public slots:
     void connectedServer(QWebSocket *newClient);
     void pwdMonitorSlot(QString);
     void logoutTimeSignal(int);
+    void initTransmitteVal(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid);
 
 private slots:
     void initNetwork();
@@ -317,6 +452,7 @@ private slots:
     void getMonitorPage(QWebSocket *webSender);
     void getNetworkPage(QWebSocket *webSender);
     void getThruLan(QWebSocket *webSender);
+    void getOid(QWebSocket *webSender);
     void getRole(QWebSocket *webSender);
     void getSystemPage(QWebSocket *webSender);
 

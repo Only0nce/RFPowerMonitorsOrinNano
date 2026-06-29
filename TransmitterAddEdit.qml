@@ -228,17 +228,23 @@ Item {
         ignoreUnknownSignals: true
         
         function onTransmitterModelUpdated(txId) {
+            console.log("onTransmitterModelUpdated txId =", txId,
+                        " currentTxIDsettingup =", currentTxIDsettingup)
+
             if (txId === currentTxIDsettingup) {
-                refreshTransmitterForm();
+                refreshTransmitterForm()
             }
         }
     }
     
     function refreshTransmitterForm() {
+        console.log("========== refreshTransmitterForm RESET ==========")
         var row = checkCurrentTransmitterList(currentTxIDsettingup)
         if (row < 0) return
+        console.log("========== BEGIN RESET ==========")
         var tx = listTransmitter.get(row)
         
+        console.log("refreshTransmitterForm << name: ",tx.name," freq: ",tx.freq)
         transmitterName.text      = tx.name || ""
         transmitterIpAddress.text = tx.ipaddress || ""
         maxPower.text             = String(tx.maxWPower ?? "")
@@ -252,13 +258,24 @@ Item {
         
         transmitterFrequency.text = (tx.freq !== undefined) ? String(Math.round(tx.freq)) : ""
         receiveIpAddress.text     = tx.receive_ipaddress || ""
-        switch1.checked           = !!tx.receive_enable
+        switch1.checked           = tx.receive_enable
         oid1.currentIndex         = Number(tx.oid || 0)
         sliderInterval.value      = Number(tx.interval || 1)
-        
+
+        // if(switch1.checked == true){
+        //     alertRssi.readOnly = false
+        //     warningRssi.readOnly = false
+        // }
+        // else{
+        //     alertRssi.readOnly = true
+        //     warningRssi.readOnly = true
+        // }
+
         warningVSWRText.text      = "Warning VSWR " + warningVSWR.value.toFixed(2)
         alertVSWRText.text        = "Alert VSWR "   + alertVSWR.value.toFixed(2)
         intervalReceive.text      = "Interval "     + sliderInterval.value + " (s)"
+
+        console.log("========== FINISH RESET ==========")
     }
     
     
@@ -753,7 +770,7 @@ Item {
                                 }
                                 warningVSWRText.text = "Warning VSWR "+ warningVSWR.value.toFixed(2)
                             }
-                            enabled: stateInterval
+                            // enabled: stateInterval
                             bottomPadding: -6
                             Layout.fillWidth: true
                             to: 2
@@ -991,7 +1008,7 @@ Item {
                                 alertVSWRText.text = "Alert VSWR "+ alertVSWR.value.toFixed(2)
                             }
                             font.family: uiFamily
-                            enabled: stateInterval
+                            // enabled: stateInterval
                             bottomPadding: -6
                             Layout.fillWidth: true
                             to: 2
@@ -1011,29 +1028,26 @@ Item {
 
                                     var menuID = (transmitterID == 0) ? "addTransmitter" : "updateTransmitter"
 
-                                    // เก็บสถานะก่อนรีเซ็ต (กัน dropdown ใช้ต่อไม่ได้)
                                     const wasRxEnabled  = !!switch1.checked
                                     const savedOidIndex = Math.max(0, oid1.currentIndex)
 
-                                    // ตรวจฝั่ง RX เฉพาะตอน update
-                                    if (menuID === "updateTransmitter" && wasRxEnabled) {
-                                        if (!receiveIpAddress.text) { showAlert("SNMP IP Address is Invalid!"); return }
-                                        if (!(listOidCommand && listOidCommand.count > 0 && savedOidIndex > 0)) {
-                                            showAlert("OID SNMP is Invalid!"); return
+                                    if (menuID === "updateTransmitter") {
+                                        if (wasRxEnabled) {
+                                            if (!receiveIpAddress.text) {
+                                                showAlert("SNMP IP Address is Invalid!")
+                                                return
+                                            }
+                                            if (!(listOidCommand && listOidCommand.count > 0 && savedOidIndex > 0)) {
+                                                showAlert("OID SNMP is Invalid!")
+                                                return
+                                            }
                                         }
                                     } else {
-                                        // ตอน add: เปิด RX ถ้ามี IP รับ
+                                        // addTransmitter เท่านั้น
                                         switch1.checked = !!receiveIpAddress.text
                                     }
 
-                                    // ดึง OID ให้ปลอดภัย (อาจว่าง/หลุดช่วงได้)
                                     var oidIdx = Math.max(0, oid1.currentIndex)
-                                    var oidItem = safeGet(listOidCommand, oidIdx)
-                                    // ถ้า model ว่าง ให้บันทึกเป็น 0 แทน
-                                    if (!oidItem && switch1.checked) {
-                                        // ถ้าเปิดรับ RX แต่ไม่มี OID ให้เตือน
-                                        showAlert("OID SNMP is Invalid!"); return
-                                    }
 
                                     var payload = {
                                         menuID: menuID,
@@ -1049,9 +1063,9 @@ Item {
                                         alertRssi: num(alertRssi.text, -90),
                                         frequency: num(transmitterFrequency.text, 0),
                                         receive_ipaddress: receiveIpAddress.text || "",
-                                        oid: (listOidCommand && listOidCommand.count > 0) ? oidIdx : 0,
+                                        oid: wasRxEnabled ? oidIdx : 0,
                                         interval: num(sliderInterval.value, 1),
-                                        receive_enable: !!switch1.checked
+                                        receive_enable: wasRxEnabled ? 1 : 0
                                     }
 
                                     transmitterData = JSON.stringify(payload)
@@ -1134,7 +1148,45 @@ Item {
                             text: qsTr("Receive")
                             Layout.fillWidth: true
                             spacing: 80
+                            // onClicked: {
+                            //     console.log("ID switch1 switch1.checked",switch1.checked)
+                            //     if(switch1.checked == true){
+                            //         // console.log("switch1 true");
+                            //         receiveIpAddress.readOnly = false
+                            //         // snmpFrequency.readOnly = false
+                            //         oid1.enabled = true
+                            //         stateInterval = true
+                            //         stateWarningRssi = false
+                            //         stateAlertRssi = false
+                            //         displayTextColor = "white"
+                            //         if(oid1.currentText == "manual"){
+                            //             textControl = true
+                            //             // oid2.opacity = 0.8
+                            //             // oid2.readOnly = false
+                            //         }
+                            //         else{
+                            //             textControl = false
+                            //             // oid2.opacity = 0.0
+                            //             // oid2.readOnly = true
+                            //         }
+                            //     }
+                            //     else{
+                            //         stateInterval = false
+                            //         stateAlertRssi = true
+                            //         stateWarningRssi = true
+                            //         displayTextColor = "gray"
+                            //         // console.log("switch1 false");
+                            //         receiveIpAddress.readOnly = true
+                            //         // snmpFrequency.readOnly = true
+                            //         oid1.enabled = false
+                            //         textControl = false
+                            //         // oid2.opacity = 0.0
+                            //         // oid2.readOnly = true
+                            //     }
+                            // }
+
                             onCheckedChanged: {
+                                console.log("ID switch1 switch1.checked",switch1.checked)
                                 if(switch1.checked == true){
                                     // console.log("switch1 true");
                                     receiveIpAddress.readOnly = false

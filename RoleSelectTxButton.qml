@@ -31,6 +31,50 @@ Item {
     // แจ้งภายนอกเมื่อเลือก TX ใหม่
     signal txSelected(int txId)
 
+    // --- sync currentIndex <-> idSelected (กัน loop) ---
+    property bool _syncing: false
+
+    onIdSelectedChanged: {
+        syncFromId()
+    }
+
+    function idxFromId(id) {
+        if (typeof checkCurrentTransmitterList === "function")
+            return checkCurrentTransmitterList(id)
+        if (!listTransmitter) return -1
+        for (var i = 0; i < listTransmitter.count; ++i) {
+            var it = listTransmitter.get(i)
+            if (it && it.index === id) return i
+        }
+        return -1
+    }
+    function idFromIdx(idx) {
+        if (!listTransmitter || idx < 0 || idx >= listTransmitter.count) return -1
+        if (typeof getTransmitterID === "function")
+            return getTransmitterID(idx)
+        var it = listTransmitter.get(idx)
+        return (it && it.index !== undefined) ? it.index : idx
+    }
+
+    function syncFromId() {
+        if (_syncing) return
+        _syncing = true
+
+        var idx = idxFromId(root.idSelected)
+        if (idx >= 0 && idx < (listTransmitter ? listTransmitter.count : 0)) {
+            console.log("syncFromId currentIndex =",
+                        transmitterIdSelected.currentIndex,
+                        "idx =", idx)
+            transmitterIdSelected.currentIndex = idx
+        }
+
+        _syncing = false
+    }
+
+    function currentIndexIdTx() {
+        return transmitterIdSelected.currentIndex
+    }
+
     width: 300
     height: 100
     property alias rs232Button: rs232Button
@@ -95,7 +139,7 @@ Item {
                         id: rs232
                         visible: (iconName === " 1" || iconName === " 2")
                         color: rs232Enable ? "#ffffff" : "#555555"
-                        text: qsTr("RS232")
+                        // text: qsTr("RS232")
                         font.family: uiFamily
                         rotation: 270
                         anchors.left: parent.left
@@ -117,39 +161,27 @@ Item {
                 model: listTransmitter
                 textRole: ""   // จัดการข้อความเอง
 
-                // ช่วยดึงชื่อ TX
-                function txNameForIndex(i) {
-                    for (var row = 0; row < listTransmitter.count; row++) {
-                        var it = listTransmitter.get(row)
-                        if (it.index === i) {
-                            return it.nameShow || it.name || (it.index !== undefined ? ("#" + it.index) : ("TX#" + i))
-                        }
-                    }
-                    // if (!listTransmitter || i < 0 || i >= listTransmitter.count) return ""
-                    // var it = listTransmitter.get(i)
-                    // return it.nameShow || it.name || (it.index !== undefined ? ("#" + it.index) : ("TX#" + i))
+                function txNameForRow(row) {
+                    if (!listTransmitter || row < 0 || row >= listTransmitter.count)
+                        return "Disable"
+
+                    var it = listTransmitter.get(row)
+                    return it.nameShow || it.name || ("TX#" + it.index)
                 }
 
-                // ช่วยดึงชื่อ RX จาก listOidCommand (ผูกกับ oid ของ TX)
-                function rxNameForIndex(i) {
-                    // if (!listTransmitter || i < 0 || i >= listTransmitter.count) return "Disable"
-                    var it_tx = listTransmitter.get(i)
-                    for (var row = 0; row < listTransmitter.count; row++) {
-                        it_tx = listTransmitter.get(row)
-                        if (it_tx.index === i) {
-                            if (it_tx.oid === 0) return "Disable"
-                            if (!listOidCommand || listOidCommand.count === 0) return "Disable"
-                            var idx = it_tx.oid
-                            var it = listOidCommand.get(idx)
-                            return it.nameShow || it.name || (it.index !== undefined ? ("OID#" + it.index) : ("RX#" + idx))
-                        }
-                    }
+                function rxNameForRow(row) {
+                    if (!listTransmitter || row < 0 || row >= listTransmitter.count)
+                        return "Disable"
 
-                    // console.log("listTransmitter: index=", it_tx.index, " it.name", it_tx.name)
+                    var txItem = listTransmitter.get(row)
+                    if (!txItem)
+                        return "Disable"
 
+                    if (Number(txItem.receive_enable) === 1)
+                        return "Enable"
+
+                    return "Disable"
                 }
-
-
 
                 // แถบแสดงผลตอนปิด popup + ไอคอนบอกเลื่อน (↕)
                 contentItem: Row {
@@ -158,7 +190,7 @@ Item {
                     spacing: 6
 
                     Text {
-                        text: transmitterIdSelected.txNameForIndex(transmitterIdSelected.currentIndex)
+                        text: transmitterIdSelected.txNameForRow(transmitterIdSelected.currentIndex)
                         color: "#FFFFFF"
                         font.family: uiFamily
                         elide: Text.ElideRight
@@ -166,7 +198,7 @@ Item {
                     }
                     Text { text: " | "; color: "#FFFFFF"; verticalAlignment: Text.AlignVCenter }
                     Text {
-                        text: transmitterIdSelected.rxNameForIndex(transmitterIdSelected.currentIndex)
+                        text: transmitterIdSelected.rxNameForRow(transmitterIdSelected.currentIndex)
                         color: "#FFFFFF"
                         font.family: uiFamily
                         elide: Text.ElideRight
@@ -198,9 +230,9 @@ Item {
 
                     contentItem: Row {
                         spacing: 8
-                        Text { text: transmitterIdSelected.txNameForIndex(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight;font.family: uiFamily }
+                        Text { text: transmitterIdSelected.txNameForRow(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight;font.family: uiFamily }
                         Text { text: " | "; color: row.highlighted ? "#FFFFFF" : "#808080";font.family: uiFamily }
-                        Text { text: transmitterIdSelected.rxNameForIndex(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight;font.family: uiFamily }
+                        Text { text: transmitterIdSelected.rxNameForRow(index); color: row.highlighted ? "#FFFFFF" : "#808080"; elide: Text.ElideRight;font.family: uiFamily }
                     }
 
                     onClicked: {
@@ -289,44 +321,17 @@ Item {
                     }
                 }
 
-                // --- sync currentIndex <-> idSelected (กัน loop) ---
-                property bool _syncing: false
-
-                function idxFromId(id) {
-                    if (typeof checkCurrentTransmitterList === "function")
-                        return checkCurrentTransmitterList(id)
-                    if (!listTransmitter) return -1
-                    for (var i = 0; i < listTransmitter.count; ++i) {
-                        var it = listTransmitter.get(i)
-                        if (it && it.index === id) return i
-                    }
-                    return -1
-                }
-                function idFromIdx(idx) {
-                    if (!listTransmitter || idx < 0 || idx >= listTransmitter.count) return -1
-                    if (typeof getTransmitterID === "function")
-                        return getTransmitterID(idx)
-                    var it = listTransmitter.get(idx)
-                    return (it && it.index !== undefined) ? it.index : idx
-                }
-
-                function syncFromId() {
-                    if (_syncing) return
-                    _syncing = true
-                    var idx = idxFromId(root.idSelected)
-                    if (idx >= 0 && idx < (listTransmitter ? listTransmitter.count : 0))
-                        currentIndex = idx
-                    _syncing = false
-                }
-
                 onCurrentIndexChanged: {
                     if (_syncing) return
+
                     _syncing = true
                     var newId = idFromIdx(currentIndex)
+
                     if (newId !== -1) {
                         root.idSelected = newId
                         root.txSelected(newId)
                     }
+
                     _syncing = false
                 }
 

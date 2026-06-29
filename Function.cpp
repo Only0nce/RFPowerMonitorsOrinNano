@@ -1,16 +1,8 @@
 #include "MainWindow.h"
 
 void MainWindow::turnOffWifiSlot(){
-    if (chatServer->WiFiManagerSocketClients != Q_NULLPTR){
-        chatServer->sendMessageToWifi("{\"menuID\":\"offwifi\"}");
-    }
-
-    QJsonDocument jsonDoc;
-    QJsonObject Param;
-    Param.insert("menuID", "clearScan");
-    jsonDoc.setObject(Param);
-    QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-    emit cppCommand(message);
+    sendToWiFiManager("{\"menuID\":\"offwifi\"}");
+    emitClearWifiScanToQml();
 }
 
 void MainWindow::receiveLoop(){
@@ -23,7 +15,7 @@ void MainWindow::receiveLoop(){
             Q_FOREACH(OidCommand oids, oidList){
                 if(oids.id == tm->oid){
                     qDebug() << "freq tm->oid" << tm->oid;
-                    emit snmpget(tm->receive_ipaddress,"pubilc",oids.freq,50);
+                    emit snmpget(tm->receive_ipaddress,"pubilc",oids.oidFrequency,50);
                 }
             }
         }
@@ -31,7 +23,7 @@ void MainWindow::receiveLoop(){
             Q_FOREACH(OidCommand oids, oidList){
                 if(oids.id == tm->oid){
                     qDebug() << "rssi tm->oid" << tm->oid;
-                    emit snmpget(tm->receive_ipaddress,"pubilc",oids.rssi,50);
+                    emit snmpget(tm->receive_ipaddress,"pubilc",oids.oidRssi,50);
                 }
             }
             tm->count_receive = 0;
@@ -50,38 +42,51 @@ void MainWindow::receiveLoop(){
     }
 }
 
-void MainWindow::sendOidListCommand(int id){
-    Q_FOREACH(OidCommand oid, oidList)
-    {
-        if(id == 0){
-            QJsonDocument jsonDoc;
-            QJsonObject Param;
-            Param.insert("menuID", "listOidCommand");
-            Param.insert("id", oid.id);
-            Param.insert("freq", oid.freq);
-            Param.insert("name", oid.name);
-            Param.insert("rssi", oid.rssi);
-            Param.insert("visible", oid.visible);
-            jsonDoc.setObject(Param);
-            QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-            qDebug() << "sendOidListCommand id::" << oid.id;
-            emit cppCommand(message);
-            chatServer->broadcastMessage(message);
-        }
-        else if(id == oid.id){
-            QJsonDocument jsonDoc;
-            QJsonObject Param;
-            Param.insert("menuID", "listOidCommand");
-            Param.insert("id", oid.id);
-            Param.insert("freq", oid.freq);
-            Param.insert("name", oid.name);
-            Param.insert("rssi", oid.rssi);
-            Param.insert("visible", oid.visible);
-            jsonDoc.setObject(Param);
-            QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-            qDebug() << "sendOidListCommand id::" << oid.id;
-            emit cppCommand(message);
-            chatServer->broadcastMessage(message);
+// mainwindow.cpp
+void MainWindow::sendOidListCommand(int id)
+{
+    auto buildAndSend = [&](const OidCommand &oid) {
+        QJsonObject Param;
+        Param.insert("menuID",       "listOidCommand");
+        Param.insert("id",           oid.id);
+        Param.insert("name",         oid.name);
+        Param.insert("hasRxRadio",   oid.hasRxRadio);
+        Param.insert("ip",           oid.ip);
+        Param.insert("oidFrequency", oid.oidFrequency);
+        Param.insert("oidRssi",      oid.oidRssi);
+        Param.insert("oidStatus",    oid.oidStatus);
+        Param.insert("oidSqlLevel",  oid.oidSqlLevel);
+        Param.insert("snmpCommunity", oid.snmpCommunity);
+        Param.insert("snmpPort",      oid.snmpPort);
+        Param.insert("pollInterval",  oid.pollInterval);
+        Param.insert("visible",      oid.visible);
+
+        QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact);
+        qDebug() << "sendOidListCommand id::" << oid.id;
+        emit cppCommand(message);
+        chatServer->broadcastMessage(message);
+    };
+
+    Q_FOREACH (OidCommand oid, oidList) {
+        qDebug() << "========== buildAndSend ==========";
+        qDebug() << "oid.id           =" << oid.id;
+        qDebug() << "oid.name         =" << oid.name;
+        qDebug() << "oid.hasRxRadio   =" << oid.hasRxRadio;
+        qDebug() << "oid.ip           =" << oid.ip;
+        qDebug() << "oid.oidFrequency =" << oid.oidFrequency;
+        qDebug() << "oid.oidRssi      =" << oid.oidRssi;
+        qDebug() << "oid.oidStatus    =" << oid.oidStatus;
+        qDebug() << "oid.oidSqlLevel  =" << oid.oidSqlLevel;
+        qDebug() << "oid.snmpCommunity=" << oid.snmpCommunity;
+        qDebug() << "oid.snmpPort     =" << oid.snmpPort;
+        qDebug() << "oid.pollInterval =" << oid.pollInterval;
+        qDebug() << "oid.visible      =" << oid.visible;
+
+        if (id == 0) {
+            buildAndSend(oid);
+        } else if (id == oid.id) {
+            buildAndSend(oid);
+            break; // เจอตัวที่ต้องการแล้ว ไม่ต้องวนต่อ
         }
     }
 }
@@ -325,8 +330,8 @@ void MainWindow::initNetwork(){
     QJsonObject Param;
     Param.insert("menuID", "initNetwork");
     jsonDoc.setObject(Param);
-    QString message = QJsonDocument(Param).toJson(QJsonDocument::Compact).toStdString().c_str();
-    chatServer->WiFiManagerSocketClients->sendTextMessage(message);
+    QString message = QString::fromUtf8(QJsonDocument(Param).toJson(QJsonDocument::Compact));
+    sendToWiFiManager(message);
 }
 
 void MainWindow::pwdMonitorSlot(QString pwd){
@@ -357,4 +362,12 @@ void MainWindow::logoutTimeSignal(int t){
     QString sendMessage = QString("{\"menuID\":\"Logout\", \"Logout\":%1, \"time\":%2}").arg(logout).arg(time[logout]);
     emit cppCommand(sendMessage);
     // emit cppCommand(raw_datas);
+}
+
+QString MainWindow::getRoleNameById(int id) {
+    qDebug() << "role_list size:" << role_list.size();
+    for (role* r : role_list) {
+        if (r && r->id == id) return r->name;
+    }
+    return QString("<unknown>");
 }

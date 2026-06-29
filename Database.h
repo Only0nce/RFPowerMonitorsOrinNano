@@ -15,7 +15,7 @@ public:
     void createTablesIfNotExist();
     void restartMysql();
     bool database_createConnection();
-    void insertDataLogger(int txIndex, double fwdPowerWatt, double fwdPowerDB, double maxPowerWatt, double rwdPowerWatt, double rwdPowerDB, double vswr, bool connectionStatus, QString stationName, int frequency, int duration, QString startLog, QString endLog);
+    void insertDataLogger(int txIndex, const QString &site, double fwdPowerWatt, double fwdPowerDB, double maxPowerWatt, double rwdPowerWatt, double rwdPowerDB, double vswr, double rssi, double thresholdWatt, bool connectionStatus, QString stationName, int frequency, int duration, QString startLog, QString endLog);
     void updateDataLogger(int txIndex, int duration, bool state, QString endLog);
     void getDataloggerCount(int txIndex);
     void getTotal();
@@ -30,17 +30,26 @@ public:
     void getLogoutTimer();
     void createOidCommand();
     void selectOidCommands();
-    struct OidCommand
-    {
-        int id=0;
-        QString name="";
-        QString freq="";
-        QString rssi="";
-        int visible=0;
+    // database.h - OidCommand struct
+    struct OidCommand {
+        int     id;
+        QString name;
+        bool    hasRxRadio;
+        QString ip;
+        QString oidFrequency;
+        QString oidRssi;
+        QString oidStatus;
+        QString oidSqlLevel;
+        QString snmpCommunity;
+        QString snmpPort;
+        int     pollInterval;
+        bool    visible;
     };
-    QList<OidCommand> oidList;
+
+    QList<OidCommand> oidList, oidListRealID;
 
 signals:
+    void initTransmitteVal(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid);
     // void initNetwork();
     void mysqlError();
     void indexScreenBlank(int);
@@ -58,13 +67,21 @@ signals:
     void logoutTimeSignal(int);
 
 public slots:
-    void insertOidCommand(int id, QString name, QString freq, QString rssi);
-    void updateOidCommand(int id, QString name, QString freq, QString rssi);
+    bool exportOidCommandToJson(const QString &filePath);
+    void insertOidCommand(int id, QString name, bool hasRxRadio, QString ip,
+                          QString oidFrequency, QString oidRssi,
+                          QString oidStatus, QString oidSqlLevel,
+                          QString snmpCommunity, QString snmpPort, int pollInterval);
+    void updateOidCommand(int id, QString name, bool hasRxRadio, QString ip,
+                          QString oidFrequency, QString oidRssi,
+                          QString oidStatus, QString oidSqlLevel,
+                          QString snmpCommunity, QString snmpPort, int pollInterval);
     void deleteOidCommandById(int id);
 
     void updateRole(int id, const QString &rolename, const QList<int> &txIDs, int rs232Id1, int rs232Id2);
     void insertRole(int id, const QString &rolename, const QList<int> &txIDs, int rs232Id1, int rs232Id2);
     void deleteRole(int id);
+    void selectTransmitter();
     void insertTransmitter(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid);
     void updateTransmitter(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid);
     void deleteTransmitter(int txIndex);
@@ -96,6 +113,10 @@ public slots:
     void deleteLogoutTimer();
 
 private:
+    bool ensureColumnExists(const QString &tableName, const QString &columnName, const QString &definition);
+    int nextTransmitterWebIndex();
+    void normalizeTransmitterWebIndex();
+
     QSqlDatabase db;
 
 };

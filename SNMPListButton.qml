@@ -7,9 +7,14 @@ import QtGraphicalEffects 1.0
 import QtCharts 2.2
 Item {
     property real buttonID: 0
-    property string iconName: "New Receiver"
+    property string iconName: "New SNMP"
     property string freqVal: ""
     property string rssiVal: ""
+    property string radioStatus: ""
+    property string sqlLevel: ""
+    property string community: ""
+    property string port: ""
+    property int interval: 0
     property alias backButtonImage: backButtonImage
     property alias label: label
     property alias button: button

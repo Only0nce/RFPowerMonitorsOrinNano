@@ -12,6 +12,10 @@ Database::Database(QString dbName, QString user, QString password, QString host,
     createScreenBlank();
     createOidCommand();
     createTablesIfNotExist();
+    QString jsonPath = QDir::homePath() + "/.config/listOid/oid_profiles.json";
+    if (!exportOidCommandToJson(jsonPath)) {
+        qWarning() << "Insert succeeded, but JSON export failed.";
+    }
 }
 
 void Database::restartMysql()
@@ -34,6 +38,106 @@ bool Database::database_createConnection()
     qDebug() << "Database connected";
 
     return true;
+}
+
+bool Database::ensureColumnExists(const QString &tableName, const QString &columnName, const QString &definition)
+{
+    if (!db.isOpen()) {
+        qWarning() << "Database::ensureColumnExists: database is not open";
+        return false;
+    }
+
+    QSqlQuery check(db);
+    check.prepare(QString("SHOW COLUMNS FROM `%1` LIKE :columnName").arg(tableName));
+    check.bindValue(":columnName", columnName);
+
+    if (!check.exec()) {
+        qWarning() << "Failed to check column"
+                   << tableName << columnName
+                   << check.lastError().text();
+        return false;
+    }
+
+    if (check.next()) {
+        return true;
+    }
+
+    QSqlQuery alter(db);
+    const QString sql = QString("ALTER TABLE `%1` ADD COLUMN `%2` %3")
+                            .arg(tableName, columnName, definition);
+
+    if (!alter.exec(sql)) {
+        qWarning() << "Failed to add column"
+                   << tableName << columnName
+                   << alter.lastError().text();
+        return false;
+    }
+
+    qDebug() << "Added column" << tableName << columnName;
+    return true;
+}
+
+int Database::nextTransmitterWebIndex()
+{
+    QSqlQuery query(db);
+
+    if (!query.exec("SELECT COUNT(*) AS total FROM TransmitterList")) {
+        qWarning() << "Database::nextTransmitterWebIndex: COUNT failed:"
+                   << query.lastError().text();
+        return 1;
+    }
+
+    if (query.next()) {
+        return query.value("total").toInt() + 1;
+    }
+
+    return 1;
+}
+
+void Database::normalizeTransmitterWebIndex()
+{
+    if (!db.isOpen()) {
+        qWarning() << "Database::normalizeTransmitterWebIndex: database is not open";
+        return;
+    }
+
+    QSqlQuery select(db);
+    if (!select.exec(R"(
+        SELECT txIndex
+        FROM TransmitterList
+        ORDER BY
+            CASE WHEN webIndex IS NULL OR webIndex <= 0 THEN 1 ELSE 0 END,
+            webIndex ASC,
+            txIndex ASC
+    )")) {
+        qWarning() << "Database::normalizeTransmitterWebIndex: SELECT failed:"
+                   << select.lastError().text();
+        return;
+    }
+
+    QList<int> txIndexes;
+    while (select.next()) {
+        txIndexes.append(select.value("txIndex").toInt());
+    }
+
+    for (int i = 0; i < txIndexes.size(); ++i) {
+        QSqlQuery update(db);
+        update.prepare(R"(
+            UPDATE TransmitterList
+            SET webIndex = :webIndex
+            WHERE txIndex = :txIndex
+        )");
+        update.bindValue(":webIndex", i + 1);
+        update.bindValue(":txIndex", txIndexes.at(i));
+
+        if (!update.exec()) {
+            qWarning() << "Database::normalizeTransmitterWebIndex: UPDATE failed:"
+                       << "txIndex" << txIndexes.at(i)
+                       << update.lastError().text();
+        }
+    }
+
+    qDebug() << "Normalized TransmitterList.webIndex count =" << txIndexes.size();
 }
 
 void Database::selectConfigTables()
@@ -63,7 +167,7 @@ void Database::selectConfigTables()
 
     if (query.exec("SELECT * FROM NetworkSelected")) {
         while (query.next()) {
-            int select         = query.value("select").  toInt();
+            int select         = query.value("selectNetwork").toInt();
             QString name         = query.value("name").  toString();
             qDebug() << "[NetworkSelected]"
                      << "select:"   << select
@@ -75,7 +179,7 @@ void Database::selectConfigTables()
     }
 
     // --- TransmitterList ---
-    if (query.exec("SELECT * FROM TransmitterList")) {
+    if (query.exec("SELECT * FROM TransmitterList ORDER BY webIndex ASC, txIndex ASC")) {
         while (query.next()) {
             int txIndex         = query.value("txIndex").   toInt();
             int maxFwdPowerWatt = query.value("maxFwdPowerWatt").toInt();
@@ -378,7 +482,7 @@ void Database::insertNetworkSelection(int select, QString name){
     }
 
     QSqlQuery query(QSqlDatabase::database());
-    query.prepare("INSERT INTO NetworkSelected,name VALUES (:select,:name)");
+    query.prepare("INSERT INTO NetworkSelected (selectNetwork, name) VALUES (:select, :name)");
     query.bindValue(":select", select);
     query.bindValue(":name", name);
     if (!query.exec()) {
@@ -470,6 +574,7 @@ void Database::createTablesIfNotExist()
     QString createTransmitterList =
         "CREATE TABLE IF NOT EXISTS TransmitterList ("
         "txIndex INT PRIMARY KEY,"
+        "webIndex INT,"
         "maxFwdPowerWatt DOUBLE,"
         "alertFwdPowerWatt DOUBLE,"
         "warningFwdPowerWatt DOUBLE,"
@@ -535,6 +640,28 @@ void Database::createTablesIfNotExist()
         "  logout INT"
         ");";
 
+    QString createDatalogger =
+        "CREATE TABLE IF NOT EXISTS datalogger ("
+        "id INT AUTO_INCREMENT PRIMARY KEY,"
+        "txIndex INT,"
+        "webIndex INT,"
+        "site VARCHAR(255),"
+        "fwdPowerWatt DOUBLE,"
+        "fwdPowerDB DOUBLE,"
+        "maxPowerWatt DOUBLE,"
+        "rwdPowerWatt DOUBLE,"
+        "rwdPowerDB DOUBLE,"
+        "vswr DOUBLE,"
+        "rssi DOUBLE,"
+        "thresholdWatt DOUBLE,"
+        "connectionStatus TINYINT(1),"
+        "stationName VARCHAR(255),"
+        "frequency INT,"
+        "duration INT,"
+        "startLog DATETIME,"
+        "endLog DATETIME"
+        ");";
+
     QStringList tableQueries = {
         createSettings,
         createNetworkSelect,
@@ -544,7 +671,8 @@ void Database::createTablesIfNotExist()
         createNetwork,
         createSystemSettings,
         createPwdMonitor,
-        createLogoutTimer
+        createLogoutTimer,
+        createDatalogger
     };
 
     for (const QString &sql : tableQueries) {
@@ -555,15 +683,100 @@ void Database::createTablesIfNotExist()
         }
     }
 
+    // Schema migration guard for devices that already have an older datalogger table.
+    // CREATE TABLE IF NOT EXISTS will not add new columns to an existing table,
+    // so we must add missing datalogger columns explicitly.
+    auto ensureDataloggerColumn = [&](const QString &columnName, const QString &definition) {
+        QSqlQuery check(db);
+        check.prepare("SHOW COLUMNS FROM datalogger LIKE :columnName");
+        check.bindValue(":columnName", columnName);
+
+        if (!check.exec()) {
+            qWarning() << "Failed to check datalogger column"
+                       << columnName
+                       << check.lastError().text();
+            return;
+        }
+
+        if (!check.next()) {
+            QSqlQuery alter(db);
+            const QString sql = QString("ALTER TABLE datalogger ADD COLUMN %1 %2")
+                                    .arg(columnName, definition);
+
+            if (!alter.exec(sql)) {
+                qWarning() << "Failed to add datalogger column"
+                           << columnName
+                           << alter.lastError().text();
+            } else {
+                qDebug() << "Added datalogger column" << columnName;
+            }
+        }
+    };
+
+    ensureDataloggerColumn("webIndex", "INT NULL AFTER txIndex");
+    ensureDataloggerColumn("site", "VARCHAR(255) NULL AFTER webIndex");
+    ensureDataloggerColumn("rssi", "DOUBLE NULL AFTER vswr");
+    ensureDataloggerColumn("thresholdWatt", "DOUBLE NULL AFTER rssi");
+
+    // TransmitterList schema migration guard must run BEFORE datalogger backfill.
+    // Older devices may not have TransmitterList.webIndex yet; if we backfill
+    // datalogger first, the UPDATE JOIN can fail because tx.webIndex does not exist.
+    ensureColumnExists("TransmitterList", "webIndex", "INT NULL AFTER `txIndex`");
+    normalizeTransmitterWebIndex();
+
+    // Backfill old datalogger rows so the web log page can display the correct
+    // device number without using datalogger.id/databaseId as the display index.
+    {
+        QSqlQuery backfill(db);
+        if (!backfill.exec(R"(
+            UPDATE datalogger dl
+            JOIN TransmitterList tx ON tx.txIndex = dl.txIndex
+            SET dl.webIndex = tx.webIndex
+            WHERE (dl.webIndex IS NULL OR dl.webIndex <= 0)
+              AND tx.webIndex IS NOT NULL
+              AND tx.webIndex > 0
+        )")) {
+            qWarning() << "Failed to backfill datalogger.webIndex:"
+                       << backfill.lastError().text();
+        }
+    }
+
+    // Backfill historical metadata that was previously inserted from the wrong
+    // caller-side transmitter object. This fixes old rows such as multiple txIndex
+    // values all showing the same stationName/frequency/threshold.
+    {
+        QSqlQuery backfillMeta(db);
+        if (!backfillMeta.exec(R"(
+            UPDATE datalogger dl
+            JOIN TransmitterList tx ON tx.txIndex = dl.txIndex
+            SET
+                dl.stationName = tx.stationName,
+                dl.frequency =
+                    CASE
+                        WHEN CAST(tx.frequency AS DECIMAL(18,6)) > 0
+                         AND CAST(tx.frequency AS DECIMAL(18,6)) < 1000000
+                        THEN ROUND(CAST(tx.frequency AS DECIMAL(18,6)) * 1000000)
+                        ELSE ROUND(CAST(tx.frequency AS DECIMAL(18,6)))
+                    END,
+                dl.maxPowerWatt = tx.maxFwdPowerWatt,
+                dl.thresholdWatt = tx.alertFwdPowerWatt
+            WHERE tx.stationName IS NOT NULL
+              AND tx.stationName <> ''
+        )")) {
+            qWarning() << "Failed to backfill datalogger metadata:"
+                       << backfillMeta.lastError().text();
+        }
+    }
+
     // emit initNetwork();
     db.close();
 }
 
 void Database::updateRole(int id,
-                const QString &rolename,
-                const QList<int> &txIDs, // ต้องมี 16 ค่า
-                int rs232Id1,
-                int rs232Id2)
+                          const QString &rolename,
+                          const QList<int> &txIDs, // ต้องมี 16 ค่า
+                          int rs232Id1,
+                          int rs232Id2)
 {
     if (!db.open())
     {
@@ -698,6 +911,102 @@ void Database::deleteRole(int id)
     db.close();
 }
 
+void Database::selectTransmitter()
+{
+    if (!db.open()) {
+        qWarning() << "Database::selectTransmitter: ไม่สามารถเปิดฐานข้อมูลได้!";
+        emit mysqlError();
+        return;
+    }
+
+    QSqlQuery query(db);
+    query.prepare(R"(
+        SELECT
+            txIndex,
+            webIndex,
+            maxFwdPowerWatt,
+            alertFwdPowerWatt,
+            warningFwdPowerWatt,
+            alertRssi,
+            warningRssi,
+            `interval`,
+            alertVSWR,
+            warningVSWR,
+            stationName,
+            frequency,
+            ipAddress,
+            receive_enable,
+            receive_ipaddress,
+            oid
+        FROM TransmitterList
+        ORDER BY webIndex ASC, txIndex ASC
+    )");
+
+    if (!query.exec()) {
+        qWarning() << "Database::selectTransmitter: SELECT ล้มเหลว:" << query.lastError().text();
+        emit mysqlError();
+        db.close();
+        return;
+    }
+
+    while (query.next()) {
+        int txIndex                 = query.value("txIndex").toInt();
+        int maxFwdPowerWatt         = query.value("maxFwdPowerWatt").toInt();
+        int alertFwdPowerWatt       = query.value("alertFwdPowerWatt").toInt();
+        int warningFwdPowerWatt     = query.value("warningFwdPowerWatt").toInt();
+        double alertRssi            = query.value("alertRssi").toDouble();
+        double warningRssi          = query.value("warningRssi").toDouble();
+        int interval                = query.value("interval").toInt();
+        double alertVSWR            = query.value("alertVSWR").toDouble();
+        double warningVSWR          = query.value("warningVSWR").toDouble();
+        QString stationName         = query.value("stationName").toString();
+        int frequency               = query.value("frequency").toInt();
+        QString ipAddress           = query.value("ipAddress").toString();
+        int receive_enable          = query.value("receive_enable").toInt();
+        QString receive_ipaddress   = query.value("receive_ipaddress").toString();
+        int oid                     = query.value("oid").toInt();
+
+        qDebug() << "selectTransmitter =>"
+                 << "txIndex:" << txIndex
+                 << "stationName:" << stationName
+                 << "frequency:" << frequency
+                 << "ipAddress:" << ipAddress;
+
+        emit initTransmitteVal(txIndex,
+                               maxFwdPowerWatt,
+                               alertFwdPowerWatt,
+                               warningFwdPowerWatt,
+                               alertRssi,
+                               warningRssi,
+                               interval,
+                               alertVSWR,
+                               warningVSWR,
+                               stationName,
+                               frequency,
+                               ipAddress,
+                               receive_enable,
+                               receive_ipaddress,
+                               oid);
+        // emit updateTransmitterSignal(txIndex,
+        //                              maxFwdPowerWatt,
+        //                              alertFwdPowerWatt,
+        //                              warningFwdPowerWatt,
+        //                              alertRssi,
+        //                              warningRssi,
+        //                              interval,
+        //                              alertVSWR,
+        //                              warningVSWR,
+        //                              stationName,
+        //                              frequency,
+        //                              ipAddress,
+        //                              receive_enable,
+        //                              receive_ipaddress,
+        //                              oid);
+    }
+
+    db.close();
+}
+
 // INSERT (Create)
 void Database::insertTransmitter(int txIndex, int maxFwdPowerWatt, int alertFwdPowerWatt, int warningFwdPowerWatt, double alertRssi, double warningRssi, int interval, double alertVSWR, double warningVSWR, const QString &stationName, int frequency, const QString &ipAddress, int receive_enable, const QString &receive_ipaddress, int oid)
 {
@@ -707,10 +1016,15 @@ void Database::insertTransmitter(int txIndex, int maxFwdPowerWatt, int alertFwdP
         return;
     }
 
+    ensureColumnExists("TransmitterList", "webIndex", "INT NULL AFTER `txIndex`");
+    normalizeTransmitterWebIndex();
+    const int webIndex = nextTransmitterWebIndex();
+
     QSqlQuery query;
     query.prepare(R"(
         INSERT INTO TransmitterList (
             txIndex,
+            webIndex,
             maxFwdPowerWatt,
             alertFwdPowerWatt,
             warningFwdPowerWatt,
@@ -727,6 +1041,7 @@ void Database::insertTransmitter(int txIndex, int maxFwdPowerWatt, int alertFwdP
             oid
         ) VALUES (
             :txIndex,
+            :webIndex,
             :maxFwdPowerWatt,
             :alertFwdPowerWatt,
             :warningFwdPowerWatt,
@@ -744,6 +1059,7 @@ void Database::insertTransmitter(int txIndex, int maxFwdPowerWatt, int alertFwdP
         )
     )");
     query.bindValue(":txIndex",         txIndex);
+    query.bindValue(":webIndex",        webIndex);
     query.bindValue(":maxFwdPowerWatt", maxFwdPowerWatt);
     query.bindValue(":alertFwdPowerWatt", alertFwdPowerWatt);
     query.bindValue(":warningFwdPowerWatt", warningFwdPowerWatt);
@@ -763,7 +1079,9 @@ void Database::insertTransmitter(int txIndex, int maxFwdPowerWatt, int alertFwdP
         qWarning() << "Database::insertTransmitter: INSERT ล้มเหลว:" << query.lastError().text();
         emit mysqlError();
     } else {
-        qDebug() << "✅ insertTransmitter สำเร็จ (txIndex =" << txIndex << ")";
+        normalizeTransmitterWebIndex();
+        qDebug() << "✅ insertTransmitter สำเร็จ (txIndex =" << txIndex
+                 << ", webIndex =" << webIndex << ")";
     }
 
     db.close();
@@ -847,6 +1165,7 @@ void Database::deleteTransmitter(int txIndex)
         qWarning() << "Database::deleteTransmitter: DELETE ล้มเหลว:" << query.lastError().text();
         emit mysqlError();
     } else {
+        normalizeTransmitterWebIndex();
         qDebug() << "✅ deleteTransmitter สำเร็จ (txIndex =" << txIndex << ")";
     }
 
@@ -905,28 +1224,72 @@ void Database::updateSystemSettings(int id,
     }
 
     QSqlQuery query;
-    query.prepare(R"(
-        UPDATE SystemSettings SET
-            ntp          = :ntp,
-            ntpServer    = :ntpServer,
-            timeLocation = :timeLocation
-        WHERE id = :id
-    )");
-    query.bindValue(":ntp",          ntp);
-    query.bindValue(":ntpServer",    ntpServer);
-    query.bindValue(":timeLocation", timeLocation);
-    query.bindValue(":id",           id);
+
+    // 1) ตรวจสอบว่ามี row นี้อยู่หรือยัง
+    query.prepare("SELECT COUNT(*) FROM SystemSettings WHERE id = :id");
+    query.bindValue(":id", id);
 
     if (!query.exec()) {
-        qWarning() << "Database::updateSystemSettings: UPDATE ล้มเหลว:"
+        qWarning() << "Database::updateSystemSettings: SELECT ล้มเหลว:"
                    << query.lastError().text();
         emit mysqlError();
+        db.close();
+        return;
+    }
+
+    bool needInsert = true;
+    if (query.next()) {
+        needInsert = (query.value(0).toInt() == 0);
+    }
+
+    if (needInsert) {
+        // 2) INSERT ถ้ายังไม่มี
+        QSqlQuery insertQuery;
+        insertQuery.prepare(R"(
+            INSERT INTO SystemSettings (id, ntp, ntpServer, timeLocation)
+            VALUES (:id, :ntp, :ntpServer, :timeLocation)
+        )");
+        insertQuery.bindValue(":id",           id);
+        insertQuery.bindValue(":ntp",          ntp);
+        insertQuery.bindValue(":ntpServer",    ntpServer);
+        insertQuery.bindValue(":timeLocation", timeLocation);
+
+        if (!insertQuery.exec()) {
+            qWarning() << "Database::updateSystemSettings: INSERT ล้มเหลว:"
+                       << insertQuery.lastError().text();
+            emit mysqlError();
+            db.close();
+            return;
+        } else {
+            qDebug() << "✅ insertSystemSettings สำเร็จ (id =" << id << ")";
+        }
     } else {
-        qDebug() << "✅ updateSystemSettings สำเร็จ (id =" << id << ")";
+        // 3) UPDATE ถ้ามีแล้ว
+        QSqlQuery updateQuery;
+        updateQuery.prepare(R"(
+            UPDATE SystemSettings SET
+                ntp          = :ntp,
+                ntpServer    = :ntpServer,
+                timeLocation = :timeLocation
+            WHERE id = :id
+        )");
+        updateQuery.bindValue(":ntp",          ntp);
+        updateQuery.bindValue(":ntpServer",    ntpServer);
+        updateQuery.bindValue(":timeLocation", timeLocation);
+        updateQuery.bindValue(":id",           id);
+
+        if (!updateQuery.exec()) {
+            qWarning() << "Database::updateSystemSettings: UPDATE ล้มเหลว:"
+                       << updateQuery.lastError().text();
+            emit mysqlError();
+        } else {
+            qDebug() << "✅ updateSystemSettings สำเร็จ (id =" << id << ")";
+        }
     }
 
     db.close();
 }
+
 
 
 // DELETE
@@ -1240,28 +1603,174 @@ void Database::deleteNetwork(int id)
     db.close();
 }
 
-void Database::insertDataLogger(int txIndex, double fwdPowerWatt, double fwdPowerDB, double maxPowerWatt, double rwdPowerWatt, double rwdPowerDB, double vswr, bool connectionStatus, QString stationName, int frequency, int duration, QString startLog, QString endLog)
+void Database::insertDataLogger(int txIndex,
+                                const QString &site,
+                                double fwdPowerWatt,
+                                double fwdPowerDB,
+                                double maxPowerWatt,
+                                double rwdPowerWatt,
+                                double rwdPowerDB,
+                                double vswr,
+                                double rssi,
+                                double thresholdWatt,
+                                bool connectionStatus,
+                                QString stationName,
+                                int frequency,
+                                int duration,
+                                QString startLog,
+                                QString endLog)
 {
     getDataloggerCount(txIndex);
-    qDebug() << "before duration" << duration;
-    duration = totalCount == 0 ? 0 : duration;
-    qDebug() << "after duration" << duration;
 
-    QString query = QString("INSERT INTO datalogger (txIndex , fwdPowerWatt , fwdPowerDB , maxPowerWatt , rwdPowerWatt , rwdPowerDB , vswr , connectionStatus , stationName , frequency , duration , startLog , endLog) "
-                            "VALUES (%1, %2, %3, %4, %5, %6, %7, %8, '%9', %10, %11, '%12', '%13')"
-                            ).arg(txIndex).arg(fwdPowerWatt).arg(fwdPowerDB).arg(maxPowerWatt).arg(rwdPowerWatt).arg(rwdPowerDB).arg(vswr).arg(connectionStatus).arg(stationName).arg(frequency).arg(duration).arg(startLog).arg(endLog);
-    qDebug() << query;
+    duration = totalCount == 0 ? 0 : duration;
+
     if (!db.open())
     {
-        qWarning() << "c++: ERROR! "  << "database error! database can not open.";
+        qWarning() << "c++: ERROR! database error! database can not open.";
         emit mysqlError();
         return;
     }
-    QSqlQuery qry;
-    qry.prepare(query);
-    if (!qry.exec()){
-        qWarning() << "c++: ERROR! "  << qry.lastError();
+
+    // Make sure old devices also have datalogger.webIndex.
+    ensureColumnExists("datalogger", "webIndex", "INT NULL AFTER `txIndex`");
+
+    int resolvedWebIndex = 0;
+    QString resolvedStationName = stationName;
+    int resolvedFrequency = frequency;
+    double resolvedMaxPowerWatt = maxPowerWatt;
+    double resolvedThresholdWatt = thresholdWatt;
+
+    /*
+     * Important:
+     * txIndex is the real transmitter identity.
+     * TransmitterList is the master table for device metadata.
+     * datalogger should store a snapshot copied from TransmitterList at insert time.
+     */
+    QSqlQuery txCfg(db);
+    txCfg.prepare(R"(
+        SELECT
+            webIndex,
+            stationName,
+            frequency,
+            maxFwdPowerWatt,
+            alertFwdPowerWatt
+        FROM TransmitterList
+        WHERE txIndex = :txIndex
+        LIMIT 1
+    )");
+    txCfg.bindValue(":txIndex", txIndex);
+
+    if (txCfg.exec() && txCfg.next()) {
+        const int dbWebIndex = txCfg.value("webIndex").toInt();
+        const QString dbStationName = txCfg.value("stationName").toString().trimmed();
+        const double dbFrequencyRaw = txCfg.value("frequency").toDouble();
+        const double dbMaxPowerWatt = txCfg.value("maxFwdPowerWatt").toDouble();
+        const double dbAlertPowerWatt = txCfg.value("alertFwdPowerWatt").toDouble();
+
+        if (dbWebIndex > 0) {
+            resolvedWebIndex = dbWebIndex;
+        }
+
+        if (!dbStationName.isEmpty()) {
+            resolvedStationName = dbStationName;
+        }
+
+        if (dbFrequencyRaw > 0) {
+            // Support both Hz and MHz stored in TransmitterList.
+            // Example: 278600000 stays 278600000.
+            // Example: 278.6 becomes 278600000.
+            resolvedFrequency = dbFrequencyRaw < 1000000.0
+                                    ? qRound(dbFrequencyRaw * 1000000.0)
+                                    : qRound(dbFrequencyRaw);
+        }
+
+        if (dbMaxPowerWatt > 0) {
+            resolvedMaxPowerWatt = dbMaxPowerWatt;
+        }
+
+        if (dbAlertPowerWatt > 0) {
+            resolvedThresholdWatt = dbAlertPowerWatt;
+        }
+    } else {
+        qWarning() << "Database::insertDataLogger: cannot resolve TransmitterList metadata for txIndex"
+                   << txIndex
+                   << txCfg.lastError().text();
     }
+
+    qDebug() << "[DATALOG INSERT RESOLVED]"
+             << "txIndex =" << txIndex
+             << "webIndex =" << resolvedWebIndex
+             << "site =" << site
+             << "station =" << resolvedStationName
+             << "frequency =" << resolvedFrequency
+             << "maxPower =" << resolvedMaxPowerWatt
+             << "threshold =" << resolvedThresholdWatt
+             << "callerStation =" << stationName
+             << "callerFrequency =" << frequency;
+
+    QSqlQuery qry(db);
+    qry.prepare(R"(
+        INSERT INTO datalogger (
+            txIndex,
+            webIndex,
+            site,
+            fwdPowerWatt,
+            fwdPowerDB,
+            maxPowerWatt,
+            rwdPowerWatt,
+            rwdPowerDB,
+            vswr,
+            rssi,
+            thresholdWatt,
+            connectionStatus,
+            stationName,
+            frequency,
+            duration,
+            startLog,
+            endLog
+        ) VALUES (
+            :txIndex,
+            :webIndex,
+            :site,
+            :fwdPowerWatt,
+            :fwdPowerDB,
+            :maxPowerWatt,
+            :rwdPowerWatt,
+            :rwdPowerDB,
+            :vswr,
+            :rssi,
+            :thresholdWatt,
+            :connectionStatus,
+            :stationName,
+            :frequency,
+            :duration,
+            :startLog,
+            :endLog
+        )
+    )");
+
+    qry.bindValue(":txIndex", txIndex);
+    qry.bindValue(":webIndex", resolvedWebIndex);
+    qry.bindValue(":site", site);
+    qry.bindValue(":fwdPowerWatt", fwdPowerWatt);
+    qry.bindValue(":fwdPowerDB", fwdPowerDB);
+    qry.bindValue(":maxPowerWatt", resolvedMaxPowerWatt);
+    qry.bindValue(":rwdPowerWatt", rwdPowerWatt);
+    qry.bindValue(":rwdPowerDB", rwdPowerDB);
+    qry.bindValue(":vswr", vswr);
+    qry.bindValue(":rssi", rssi);
+    qry.bindValue(":thresholdWatt", resolvedThresholdWatt);
+    qry.bindValue(":connectionStatus", connectionStatus);
+    qry.bindValue(":stationName", resolvedStationName);
+    qry.bindValue(":frequency", resolvedFrequency);
+    qry.bindValue(":duration", duration);
+    qry.bindValue(":startLog", startLog);
+    qry.bindValue(":endLog", endLog);
+
+    if (!qry.exec()) {
+        qWarning() << "Database::insertDataLogger INSERT failed:" << qry.lastError();
+    }
+
     db.close();
 }
 
@@ -1274,22 +1783,23 @@ void Database::updateDataLogger(int txIndex, int duration, bool state, QString e
     // }
     // qDebug() << "in the middle";
     // if(totalCount > 0){
-        getTotal(txIndex);
-        if (!db.open())
-        {
-            qWarning() << "c++: ERROR! "  << "database error! database can not open.";
-            emit mysqlError();
-            return;
-        }
-        qDebug() << "updateDataLogger totalCount > 0 txIndex:" << txIndex;
-        QString query2 = QString("UPDATE datalogger set duration = %1, endLog = '%2' "
-                                 "WHERE id = %3"
-                                 ).arg(0).arg(endLog).arg(totalCountMax);
-        QSqlQuery qry2;
-        qry2.prepare(query2);
-        if (!qry2.exec()){
-            qWarning() << "c++: ERROR! "  << qry2.lastError();
-        }
+    getTotal(txIndex);
+    if (!db.open())
+    {
+        qWarning() << "c++: ERROR! "  << "database error! database can not open.";
+        emit mysqlError();
+        return;
+    }
+    qDebug() << "updateDataLogger totalCount > 0 txIndex:" << txIndex;
+
+    QSqlQuery qry2(db);
+    qry2.prepare("UPDATE datalogger SET duration = :duration, endLog = :endLog WHERE id = :id");
+    qry2.bindValue(":duration", duration);
+    qry2.bindValue(":endLog", endLog);
+    qry2.bindValue(":id", totalCountMax);
+    if (!qry2.exec()){
+        qWarning() << "c++: ERROR! "  << qry2.lastError();
+    }
     // }
 
     // if(totalCount > 1){
@@ -1351,7 +1861,7 @@ void Database::getTotal(){
 
     if (query.exec()) {
         if (query.next()) {
-            totalCount = query.value("id").toInt();
+            totalCount = query.value("total_count").toInt();
             qDebug() << "totalCount" << ":" << totalCount;
         } else {
             totalCount = -1;
@@ -1596,116 +2106,531 @@ void Database::getLogoutTimer(){
     db.close();
 }
 
-void Database::createOidCommand(){
-    if (!db.open()) {
-        qCritical() << "Cannot open database:" << db.lastError().text();
-        return;
-    }
-
-    // สร้างตาราง listOidCommand
-    QSqlQuery query;
-    QString createTable = R"(
-    CREATE TABLE IF NOT EXISTS listOidCommand (
-            id INT PRIMARY KEY,
-            name VARCHAR(50) NOT NULL,
-            freq VARCHAR(50),
-            rssi VARCHAR(50)
-        )
-    )";
-
-    if (!query.exec(createTable)) {
-        qCritical() << "Failed to create table:" << query.lastError().text();
-        return;
-    } else {
-        qDebug() << "Table listOidCommand created successfully.";
-    }
-
-    db.close();
-}
-
-void Database::insertOidCommand(int id,QString name, QString freq, QString rssi){
-    if (!db.open()) {
-        qCritical() << "Cannot open database:" << db.lastError().text();
-        return;
-    }
-
-    QSqlQuery insertQuery(db);
-    insertQuery.prepare(R"(
-            INSERT INTO listOidCommand (id, name, freq, rssi) VALUES (:id, :name, :freq, :rssi)
-        )");
-    insertQuery.bindValue(":id", id);
-    insertQuery.bindValue(":name", name);
-    insertQuery.bindValue(":freq", freq);
-    insertQuery.bindValue(":rssi", rssi);
-    OidCommand oid;
-    if (!insertQuery.exec()) {
-        qWarning() << "[Insert Failed]" << insertQuery.lastError().text();
-    } else {
-        oid.id = id;
-        oid.freq = freq;
-        oid.name = name;
-        oid.rssi = rssi;
-        oid.visible = 1;
-        oidList.append(oid);
-        emit updateDataSlot(oid, id);
-        qDebug() << "[Inserted]" << name;
-    }
-
-    db.close();
-}
-
-void Database::updateOidCommand(int id, QString name, QString freq, QString rssi){
-    if (!db.open()) {
-        qCritical() << "Cannot open database:" << db.lastError().text();
-        return;
-    }
-
-    QSqlQuery updateQuery(db);
-    updateQuery.prepare(R"(
-            UPDATE listOidCommand SET name = :name, freq = :freq, rssi = :rssi WHERE id = :id
-        )");
-    updateQuery.bindValue(":id", id);
-    updateQuery.bindValue(":freq", freq);
-    updateQuery.bindValue(":rssi", rssi);
-    updateQuery.bindValue(":name", name);
-    if (!updateQuery.exec()) {
-        qWarning() << "[Update Failed]" << updateQuery.lastError().text();
-    } else {
-        qDebug() << "[Updated]" << name;
-        for (OidCommand &item : oidList) {
-            if (item.id == id) {
-                item.name = name;
-                item.freq = freq;
-                item.rssi = rssi;
-                item.visible = 1;
-                emit updateDataSlot(item, id);
-                break;
-            }
-        }
-    }
-
-    db.close();
-}
-
-void Database::selectOidCommands(){
+void Database::createOidCommand()
+{
     if (!db.open()) {
         qCritical() << "Cannot open database:" << db.lastError().text();
         return;
     }
 
     QSqlQuery query(db);
-    if (!query.exec("SELECT id, name, freq, rssi FROM listOidCommand")) {
-        qWarning() << "[selectAllOidCommands] Query failed:" << query.lastError().text();
+
+    // ตรวจสอบว่า table มีอยู่หรือยัง (MySQL / MariaDB)
+    QSqlQuery checkQuery(db);
+    checkQuery.prepare(R"(
+        SELECT COUNT(*)
+        FROM information_schema.tables
+        WHERE table_schema = DATABASE()
+          AND table_name = 'listOidCommand'
+    )");
+
+    if (!checkQuery.exec()) {
+        qCritical() << "Failed to check table existence:" << checkQuery.lastError().text();
+        db.close();
         return;
     }
-    OidCommand oid;
+
+    bool tableExists = false;
+    if (checkQuery.next()) {
+        tableExists = (checkQuery.value(0).toInt() > 0);
+    }
+
+    if (tableExists) {
+        qDebug() << "Table listOidCommand already exists. Checking columns...";
+
+        QSqlRecord record = db.record("listOidCommand");
+
+        struct ColDef {
+            QString name;
+            QString type;
+        };
+
+        QList<ColDef> requiredCols = {
+            {"hasRxRadio",    "BOOLEAN NOT NULL DEFAULT 0"},
+            {"ip",            "VARCHAR(50)"},
+            {"oidFrequency",  "VARCHAR(100)"},
+            {"oidRssi",       "VARCHAR(100)"},
+            {"oidStatus",     "VARCHAR(100)"},
+            {"oidSqlLevel",   "VARCHAR(100)"},
+            {"snmpCommunity", "VARCHAR(100) DEFAULT 'public'"},
+            {"snmpPort",      "VARCHAR(10) DEFAULT '161'"},
+            {"pollInterval",  "INT NOT NULL DEFAULT 1000"}
+        };
+
+        for (const ColDef &col : requiredCols) {
+            if (!record.contains(col.name)) {
+                QString alter = QString("ALTER TABLE listOidCommand ADD COLUMN %1 %2")
+                .arg(col.name, col.type);
+
+                if (!query.exec(alter)) {
+                    qCritical() << "Failed to add column" << col.name << ":" << query.lastError().text();
+                } else {
+                    qDebug() << "Added column:" << col.name;
+                }
+            }
+        }
+
+        // ลบ column เก่าที่ไม่ใช้แล้ว (MySQL ทำ DROP COLUMN ได้ตรง ๆ)
+        if (record.contains("freq")) {
+            if (!query.exec("ALTER TABLE listOidCommand DROP COLUMN freq")) {
+                qCritical() << "Failed to drop column freq:" << query.lastError().text();
+            } else {
+                qDebug() << "Dropped old column: freq";
+            }
+        }
+
+        if (record.contains("rssi")) {
+            if (!query.exec("ALTER TABLE listOidCommand DROP COLUMN rssi")) {
+                qCritical() << "Failed to drop column rssi:" << query.lastError().text();
+            } else {
+                qDebug() << "Dropped old column: rssi";
+            }
+        }
+
+    } else {
+        QString createTable = R"(
+            CREATE TABLE listOidCommand (
+                id             INT AUTO_INCREMENT PRIMARY KEY,
+                name           VARCHAR(100) NOT NULL,
+                hasRxRadio     BOOLEAN NOT NULL DEFAULT 0,
+                ip             VARCHAR(50),
+                oidFrequency   VARCHAR(100),
+                oidRssi        VARCHAR(100),
+                oidStatus      VARCHAR(100),
+                oidSqlLevel    VARCHAR(100),
+                snmpCommunity  VARCHAR(100) DEFAULT 'public',
+                snmpPort       VARCHAR(10) DEFAULT '161',
+                pollInterval   INT NOT NULL DEFAULT 1000
+            )
+        )";
+
+        if (!query.exec(createTable)) {
+            qCritical() << "Failed to create table:" << query.lastError().text();
+        } else {
+            qDebug() << "Table listOidCommand created successfully.";
+        }
+    }
+
+    db.close();
+}
+
+bool Database::exportOidCommandToJson(const QString &filePath)
+{
+    qDebug() << "==== exportOidCommandToJson ====";
+    qDebug() << "input filePath =" << filePath;
+    qDebug() << "absolute filePath =" << QFileInfo(filePath).absoluteFilePath();
+    qDebug() << "absolute dir =" << QFileInfo(filePath).absolutePath();
+    qDebug() << "current path =" << QDir::currentPath();
+
+    if (!db.isOpen()) {
+        if (!db.open()) {
+            qCritical() << "Cannot open database for JSON export:" << db.lastError().text();
+            return false;
+        }
+    }
+
+    QSqlQuery query(db);
+    query.prepare(R"(
+        SELECT
+            id,
+            name,
+            hasRxRadio,
+            ip,
+            oidFrequency,
+            oidRssi,
+            oidStatus,
+            oidSqlLevel,
+            snmpCommunity,
+            snmpPort,
+            pollInterval
+        FROM listOidCommand
+        ORDER BY id ASC
+    )");
+
+    if (!query.exec()) {
+        qCritical() << "Failed to read listOidCommand for JSON export:" << query.lastError().text();
+        return false;
+    }
+
+    QJsonArray jsonArray;
+
     while (query.next()) {
-        oid.id = query.value(0).toInt();     // id
-        oid.name = query.value(1).toString();   // name
-        oid.freq = query.value(2).toString();   // freq
-        oid.rssi = query.value(3).toString();   // rssi
-        oid.visible = 1;   // rssi
+        const QString name          = query.value("name").toString();
+        const bool hasRxRadio       = query.value("hasRxRadio").toBool();
+        const QString ip            = query.value("ip").toString();
+        const QString oidFrequency  = query.value("oidFrequency").toString();
+        const QString oidRssi       = query.value("oidRssi").toString();
+        const QString oidStatus     = query.value("oidStatus").toString();
+        const QString oidSqlLevel   = query.value("oidSqlLevel").toString();
+        const QString snmpCommunity = query.value("snmpCommunity").toString();
+        const QString snmpPort      = query.value("snmpPort").toString();
+        const int pollInterval      = query.value("pollInterval").toInt();
+
+        QJsonObject obj;
+        obj["profileName"]  = name;
+        obj["radioModel"]   = name;
+        obj["hasRxRadio"]   = hasRxRadio;
+        obj["ip"]           = ip;
+        obj["community"]    = snmpCommunity;
+        obj["port"]         = snmpPort.toInt();
+        obj["intervalMs"]   = pollInterval;
+        obj["oidFrequency"] = oidFrequency;
+        obj["oidRssi"]      = oidRssi;
+        obj["oidStatus"]    = oidStatus;
+        obj["oidSqlLevel"]  = oidSqlLevel;
+
+        jsonArray.append(obj);
+    }
+
+    QFileInfo fileInfo(filePath);
+    const QString dirPath = fileInfo.absolutePath();
+
+    if (!dirPath.isEmpty()) {
+        QDir dir;
+        if (!dir.exists(dirPath)) {
+            qDebug() << "Directory does not exist, creating:" << dirPath;
+            if (!dir.mkpath(dirPath)) {
+                qCritical() << "Failed to create directory for JSON file:" << dirPath;
+                return false;
+            }
+        }
+    }
+
+    QFile file(filePath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        qCritical() << "Failed to open JSON file for writing:" << file.errorString();
+        qCritical() << "Target file path:" << file.fileName();
+        return false;
+    }
+
+    QJsonDocument doc(jsonArray);
+    QByteArray jsonData = doc.toJson(QJsonDocument::Indented);
+
+    qint64 written = file.write(jsonData);
+    file.flush();
+    file.close();
+
+    if (written != jsonData.size()) {
+        qCritical() << "Write incomplete. written =" << written
+                    << "expected =" << jsonData.size();
+        return false;
+    }
+
+    if (!QFile::exists(filePath)) {
+        qCritical() << "File still does not exist after write:" << filePath;
+        return false;
+    }
+
+    qDebug() << "Exported OID profiles to JSON:" << filePath;
+    qDebug() << "JSON bytes written =" << written;
+    return true;
+}
+
+void Database::insertOidCommand(int id, QString name, bool hasRxRadio, QString ip,
+                                QString oidFrequency, QString oidRssi,
+                                QString oidStatus, QString oidSqlLevel,
+                                QString snmpCommunity, QString snmpPort, int pollInterval)
+{
+    if (!db.open()) {
+        qCritical() << "Cannot open database:" << db.lastError().text();
+        return;
+    }
+
+    // sanitize / fallback
+    name = name.trimmed();
+    ip = ip.trimmed();
+    oidFrequency = oidFrequency.trimmed();
+    oidRssi = oidRssi.trimmed();
+    oidStatus = oidStatus.trimmed();
+    oidSqlLevel = oidSqlLevel.trimmed();
+    snmpCommunity = snmpCommunity.trimmed();
+    snmpPort = snmpPort.trimmed();
+
+    if (snmpCommunity.isEmpty())
+        snmpCommunity = "public";
+
+    if (snmpPort.isEmpty())
+        snmpPort = "161";
+
+    if (pollInterval <= 0)
+        pollInterval = 2000;
+
+    // name ต้องไม่ว่าง
+    if (name.isEmpty()) {
+        qWarning() << "[Insert Aborted] name/profileName is empty";
+        db.close();
+        return;
+    }
+
+    QSqlQuery insertQuery(db);
+    insertQuery.prepare(R"(
+        INSERT INTO listOidCommand
+            (id, name, hasRxRadio, ip, oidFrequency, oidRssi, oidStatus, oidSqlLevel,
+             snmpCommunity, snmpPort, pollInterval)
+        VALUES
+            (:id, :name, :hasRxRadio, :ip, :oidFrequency, :oidRssi, :oidStatus, :oidSqlLevel,
+             :snmpCommunity, :snmpPort, :pollInterval)
+    )");
+
+    insertQuery.bindValue(":id",            id);
+    insertQuery.bindValue(":name",          name);
+    insertQuery.bindValue(":hasRxRadio",    hasRxRadio ? 1 : 0);
+    insertQuery.bindValue(":ip",            ip);
+    insertQuery.bindValue(":oidFrequency",  oidFrequency);
+    insertQuery.bindValue(":oidRssi",       oidRssi);
+    insertQuery.bindValue(":oidStatus",     oidStatus);
+    insertQuery.bindValue(":oidSqlLevel",   oidSqlLevel);
+    insertQuery.bindValue(":snmpCommunity", snmpCommunity);
+    insertQuery.bindValue(":snmpPort",      snmpPort);
+    insertQuery.bindValue(":pollInterval",  pollInterval);
+
+    OidCommand oid;
+    if (!insertQuery.exec()) {
+        qWarning() << "[Insert Failed]" << insertQuery.lastError().text();
+        qWarning() << "[Insert Values]"
+                   << "id=" << id
+                   << "name=" << name
+                   << "hasRxRadio=" << hasRxRadio
+                   << "ip=" << ip
+                   << "oidFrequency=" << oidFrequency
+                   << "oidRssi=" << oidRssi
+                   << "oidStatus=" << oidStatus
+                   << "oidSqlLevel=" << oidSqlLevel
+                   << "snmpCommunity=" << snmpCommunity
+                   << "snmpPort=" << snmpPort
+                   << "pollInterval=" << pollInterval;
+    } else {
+        oid.id            = id;
+        oid.name          = name;
+        oid.hasRxRadio    = hasRxRadio;
+        oid.ip            = ip;
+        oid.oidFrequency  = oidFrequency;
+        oid.oidRssi       = oidRssi;
+        oid.oidStatus     = oidStatus;
+        oid.oidSqlLevel   = oidSqlLevel;
+        oid.snmpCommunity = snmpCommunity;
+        oid.snmpPort      = snmpPort;
+        oid.pollInterval  = pollInterval;
+        oid.visible       = true;
+
         oidList.append(oid);
+        emit updateDataSlot(oid, id);
+
+        qDebug() << "[Inserted]" << name;
+
+        QString jsonPath = QDir::homePath() + "/.config/listOid/oid_profiles.json";
+        if (!exportOidCommandToJson(jsonPath)) {
+            qWarning() << "Insert succeeded, but JSON export failed.";
+        }
+    }
+
+    db.close();
+}
+
+void Database::updateOidCommand(int id, QString name, bool hasRxRadio, QString ip,
+                                QString oidFrequency, QString oidRssi,
+                                QString oidStatus, QString oidSqlLevel,
+                                QString snmpCommunity, QString snmpPort, int pollInterval)
+{
+    qDebug() << "========== updateOidCommand ==========";
+    qDebug() << "input id           =" << id;
+    qDebug() << "input name         =" << name;
+    qDebug() << "input hasRxRadio   =" << hasRxRadio;
+    qDebug() << "input ip           =" << ip;
+    qDebug() << "input oidFrequency =" << oidFrequency;
+    qDebug() << "input oidRssi      =" << oidRssi;
+    qDebug() << "input oidStatus    =" << oidStatus;
+    qDebug() << "input oidSqlLevel  =" << oidSqlLevel;
+    qDebug() << "input snmpCommunity=" << snmpCommunity;
+    qDebug() << "input snmpPort     =" << snmpPort;
+    qDebug() << "input pollInterval =" << pollInterval;
+
+    if (!db.open()) {
+        qCritical() << "Cannot open database:" << db.lastError().text();
+        return;
+    }
+
+    // sanitize / fallback
+    name = name.trimmed();
+    ip = ip.trimmed();
+    oidFrequency = oidFrequency.trimmed();
+    oidRssi = oidRssi.trimmed();
+    oidStatus = oidStatus.trimmed();
+    oidSqlLevel = oidSqlLevel.trimmed();
+    snmpCommunity = snmpCommunity.trimmed();
+    snmpPort = snmpPort.trimmed();
+
+    if (snmpCommunity.isEmpty())
+        snmpCommunity = "public";
+
+    if (snmpPort.isEmpty())
+        snmpPort = "161";
+
+    if (pollInterval <= 0)
+        pollInterval = 2000;
+
+    qDebug() << "sanitized name         =" << name;
+    qDebug() << "sanitized ip           =" << ip;
+    qDebug() << "sanitized oidFrequency =" << oidFrequency;
+    qDebug() << "sanitized oidRssi      =" << oidRssi;
+    qDebug() << "sanitized oidStatus    =" << oidStatus;
+    qDebug() << "sanitized oidSqlLevel  =" << oidSqlLevel;
+    qDebug() << "sanitized snmpCommunity=" << snmpCommunity;
+    qDebug() << "sanitized snmpPort     =" << snmpPort;
+    qDebug() << "sanitized pollInterval =" << pollInterval;
+
+    if (name.isEmpty()) {
+        qWarning() << "[Update Aborted] name is empty";
+        db.close();
+        return;
+    }
+
+    QSqlQuery updateQuery(db);
+    updateQuery.prepare(R"(
+        UPDATE listOidCommand
+        SET name          = :name,
+            hasRxRadio    = :hasRxRadio,
+            ip            = :ip,
+            oidFrequency  = :oidFrequency,
+            oidRssi       = :oidRssi,
+            oidStatus     = :oidStatus,
+            oidSqlLevel   = :oidSqlLevel,
+            snmpCommunity = :snmpCommunity,
+            snmpPort      = :snmpPort,
+            pollInterval  = :pollInterval
+        WHERE id = :id
+    )");
+
+    updateQuery.bindValue(":id",            id);
+    updateQuery.bindValue(":name",          name);
+    updateQuery.bindValue(":hasRxRadio",    hasRxRadio ? 1 : 0);
+    updateQuery.bindValue(":ip",            ip);
+    updateQuery.bindValue(":oidFrequency",  oidFrequency);
+    updateQuery.bindValue(":oidRssi",       oidRssi);
+    updateQuery.bindValue(":oidStatus",     oidStatus);
+    updateQuery.bindValue(":oidSqlLevel",   oidSqlLevel);
+    updateQuery.bindValue(":snmpCommunity", snmpCommunity);
+    updateQuery.bindValue(":snmpPort",      snmpPort);
+    updateQuery.bindValue(":pollInterval",  pollInterval);
+
+    qDebug() << "Executing UPDATE for id =" << id;
+
+    if (!updateQuery.exec()) {
+        qWarning() << "[Update Failed]" << updateQuery.lastError().text();
+        qWarning() << "[Update Values]"
+                   << "id=" << id
+                   << "name=" << name
+                   << "hasRxRadio=" << hasRxRadio
+                   << "ip=" << ip
+                   << "oidFrequency=" << oidFrequency
+                   << "oidRssi=" << oidRssi
+                   << "oidStatus=" << oidStatus
+                   << "oidSqlLevel=" << oidSqlLevel
+                   << "snmpCommunity=" << snmpCommunity
+                   << "snmpPort=" << snmpPort
+                   << "pollInterval=" << pollInterval;
+
+        db.close();
+        return;
+    }
+
+    qDebug() << "[Update OK] rowsAffected =" << updateQuery.numRowsAffected();
+
+    if (updateQuery.numRowsAffected() == 0) {
+        qWarning() << "[Update Warning] No row updated for id =" << id;
+    } else {
+        qDebug() << "[Updated]" << name;
+    }
+
+    bool foundInList = false;
+    for (OidCommand &item : oidList) {
+        qDebug() << "Checking oidList item.id =" << item.id;
+        if (item.id == id) {
+            qDebug() << "Matched oidList item.id =" << item.id;
+
+            item.name          = name;
+            item.hasRxRadio    = hasRxRadio;
+            item.ip            = ip;
+            item.oidFrequency  = oidFrequency;
+            item.oidRssi       = oidRssi;
+            item.oidStatus     = oidStatus;
+            item.oidSqlLevel   = oidSqlLevel;
+            item.snmpCommunity = snmpCommunity;
+            item.snmpPort      = snmpPort;
+            item.pollInterval  = pollInterval;
+            item.visible       = true;
+
+            qDebug() << "Updated oidList item:";
+            qDebug() << " item.id           =" << item.id;
+            qDebug() << " item.name         =" << item.name;
+            qDebug() << " item.hasRxRadio   =" << item.hasRxRadio;
+            qDebug() << " item.ip           =" << item.ip;
+            qDebug() << " item.oidFrequency =" << item.oidFrequency;
+            qDebug() << " item.oidRssi      =" << item.oidRssi;
+            qDebug() << " item.oidStatus    =" << item.oidStatus;
+            qDebug() << " item.oidSqlLevel  =" << item.oidSqlLevel;
+            qDebug() << " item.snmpCommunity=" << item.snmpCommunity;
+            qDebug() << " item.snmpPort     =" << item.snmpPort;
+            qDebug() << " item.pollInterval =" << item.pollInterval;
+            qDebug() << " item.visible      =" << item.visible;
+
+            emit updateDataSlot(item, id);
+            qDebug() << "emit updateDataSlot(item," << id << ")";
+            foundInList = true;
+            break;
+        }
+    }
+
+    if (!foundInList) {
+        qWarning() << "[Update Warning] id not found in oidList:" << id;
+    }
+
+    QString jsonPath = QDir::homePath() + "/.config/listOid/oid_profiles.json";
+    qDebug() << "Export JSON path =" << jsonPath;
+
+    if (!exportOidCommandToJson(jsonPath)) {
+        qWarning() << "Update succeeded, but JSON export failed.";
+    } else {
+        qDebug() << "JSON export success";
+    }
+
+    db.close();
+    qDebug() << "========== updateOidCommand done ==========";
+}
+
+void Database::selectOidCommands()
+{
+    if (!db.open()) {
+        qCritical() << "Cannot open database:" << db.lastError().text();
+        return;
+    }
+
+    oidList.clear();   // กันข้อมูลสะสมซ้ำ
+
+    QSqlQuery query(db);
+    if (!query.exec("SELECT id, name, hasRxRadio, ip, oidFrequency, oidRssi, oidStatus, oidSqlLevel, snmpCommunity, snmpPort, pollInterval FROM listOidCommand")) {
+        qWarning() << "[selectOidCommands] Query failed:" << query.lastError().text();
+        db.close();
+        return;
+    }
+
+    while (query.next()) {
+        OidCommand oid;
+        oid.id            = query.value(0).toInt();   // real DB id only
+        oid.name          = query.value(1).toString();
+        oid.hasRxRadio    = query.value(2).toBool();
+        oid.ip            = query.value(3).toString();
+        oid.oidFrequency  = query.value(4).toString();
+        oid.oidRssi       = query.value(5).toString();
+        oid.oidStatus     = query.value(6).toString();
+        oid.oidSqlLevel   = query.value(7).toString();
+        oid.snmpCommunity = query.value(8).toString();
+        oid.snmpPort      = query.value(9).toString();
+        oid.pollInterval  = query.value(10).toInt();
+        oid.visible       = true;
+        oidList.append(oid);
+
+        qDebug() << "selectOidCommands ID << " << oid.id << " >>.";
     }
 
     emit appendOidList(oidList);
@@ -1736,6 +2661,11 @@ void Database::deleteOidCommandById(int id)
         }
     }
 
+    // export JSON หลัง insert สำเร็จ
+    QString jsonPath = QDir::homePath() + "/.config/listOid/oid_profiles.json";
+    if (!exportOidCommandToJson(jsonPath)) {
+        qWarning() << "Insert succeeded, but JSON export failed.";
+    }
     db.close();
 }
 

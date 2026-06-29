@@ -8,33 +8,93 @@ import QtGraphicalEffects 1.0
 Item {
     id: itemCallInOut
     visible: true
-    width: 1024 //515
-    height: 560 //432
+    width: 1024
+    height: 560
 
     Material.theme: Material.Dark
     Material.accent: colorPink
-    property bool wifiOn: curWifiOn
-    property bool hotspotOn: curHotspotOn
 
-    // onWifiOnChanged: {
-    //     swch.checked = wifiOn
-    // }
+    property var appWindow: null
 
-    // onHotspotOnChanged: {
-    //     hotspot.checked = hotspotOn
-    // }
+    function syncUiFromMain() {
+        dbg("syncUiFromMain-enter")
+
+        if (!appWindow) {
+            dbg("syncUiFromMain-noAppWindow")
+            return
+        }
+
+        hotspot.checked = appWindow.curHotspotOn
+        swch.checked = appWindow.curWifiOn
+
+        if (appWindow.curHotspotOn)
+            hotspotPopup.open()
+        else
+            hotspotPopup.close()
+
+        dbg("syncUiFromMain-exit")
+    }
+
+    onAppWindowChanged: {
+        dbg("onAppWindowChanged-before")
+        syncUiFromMain()
+        dbg("onAppWindowChanged-after")
+    }
+
     onVisibleChanged: {
+        dbg("onVisibleChanged", { visible: visible })
         if (!visible && hotspotPopup.visible)
             hotspotPopup.close()
     }
 
     Component.onCompleted: {
-        if (curHotspotOn) {
-            hotspotPopup.open()
+        dbg("Component.onCompleted-before")
+        syncUiFromMain()
+        dbg("Component.onCompleted-after")
+    }
+
+    Connections {
+        target: appWindow
+        ignoreUnknownSignals: true
+
+        function onHotspotStateChanged(on) {
+            dbg("slot.onHotspotStateChanged-before", { on: on })
+
+            hotspot.checked = on
+            if (on)
+                hotspotPopup.open()
+            else
+                hotspotPopup.close()
+
+            dbg("slot.onHotspotStateChanged-after", { on: on })
         }
-        if (curWifiOn) {
-            hotspotPopup.close()
+
+        function onWifiStateChanged(on) {
+            dbg("slot.onWifiStateChanged-before", { on: on })
+
+            swch.checked = on
+            if (on)
+                hotspotPopup.close()
+
+            dbg("slot.onWifiStateChanged-after", { on: on })
         }
+    }
+
+    function dbg(tag, extra) {
+        var state = {
+            appWindowReady: !!appWindow,
+            appCurHotspotOn: appWindow ? appWindow.curHotspotOn : "no-appWindow",
+            appCurWifiOn: appWindow ? appWindow.curWifiOn : "no-appWindow",
+            hotspotChecked: hotspot ? hotspot.checked : "n/a",
+            wifiChecked: swch ? swch.checked : "n/a",
+            popupVisible: hotspotPopup ? hotspotPopup.visible : "n/a"
+        }
+
+        var msg = "[WiFiScanList][" + tag + "] state=" + JSON.stringify(state)
+        if (extra !== undefined)
+            msg += " extra=" + JSON.stringify(extra)
+
+        console.log(msg)
     }
 
     Popup {
@@ -174,94 +234,15 @@ Item {
         Switch {
             id: hotspot
             text: qsTr("Hotspot")
-            checked: curHotspotOn
+            checked: false
             font.family: uiFamily
             Layout.preferredWidth: 200
             Layout.preferredHeight: 50
             hoverEnabled: true
-
-            // padding เพื่อเว้นที่ให้ indicator แบบ custom
             leftPadding: 76
             rightPadding: 12
 
-            // สีหลักของสวิตช์นี้
-            readonly property color onColor:  "#2979FF"   // ส้มสด
-            readonly property color offTrack: "#404040"   // เทาเข้ม (แทร็กตอนปิด)
-            readonly property color offKnob:  "#BDBDBD"   // เทาปุ่มตอนปิด
-
-            // ใส่ MouseArea แค่เพื่อเปลี่ยน cursor ไม่ให้กินคลิก
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                acceptedButtons: Qt.NoButton   // สำคัญ: ไม่ดักคลิก
-                cursorShape: Qt.PointingHandCursor
-            }
-
-            // ปุ่ม/แทร็ก (indicator) แบบ custom
-            indicator: Rectangle {
-                // ตำแหน่ง + ขนาดของแทร็ก
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                width: 60; height: 32; radius: height/2
-                color: hotspot.checked ? hotspot.onColor : hotspot.offTrack
-                border.color: hotspot.checked ? hotspot.onColor : "#606060"
-                antialiasing: true
-
-                // ปุ่มกลม (knob)
-                Rectangle {
-                    id: knob1
-                    width: 28; height: 28; radius: height/2
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: hotspot.checked ? parent.width - width - 2 : 2
-                    color: "#FFFFFF"
-                    border.color: hotspot.checked ? "#FFFFFF" : hotspot.offKnob
-                    antialiasing: true
-                    Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.InOutQuad } }
-                    // เงาเบา ๆ ให้เด่น
-                    layer.enabled: true
-                    layer.samples: 8
-                }
-            }
-
-            // ข้อความ (ให้สีตามสถานะ)
-            contentItem: Text {
-                text: hotspot.text
-                color: hotspot.checked ? hotspot.onColor : "#E0E0E0"
-                font.pointSize: 20
-                // font.family: "Times New Roman"
-                font.family: uiFamily
-                verticalAlignment: Text.AlignVCenter
-            }
-
-            onClicked: {
-                if (curHotspotOn){
-                    qmlCommand('{\"menuID\":\"offHotspot\"}')
-                    hotspotPopup.close()
-                } else {
-                    qmlCommand('{\"menuID\":\"onHotspot\"}')
-                    hotspotPopup.open()
-                }
-                wifiOn = false
-                curHotspotOn = !curHotspotOn
-                console.log(hotspot.checked ? "{\"menuID\":\"onHotspot\"}" : "{\"menuID\":\"offHotspot\"}", curHotspotOn)
-            }
-        }
-
-        // ---------- WI-FI (น้ำเงิน) ----------
-        Switch {
-            id: swch
-            text: qsTr("Wi-Fi")
-            checked: wifiOn
-            font.family: uiFamily
-            Layout.preferredWidth: 144
-            Layout.preferredHeight: 50
-            hoverEnabled: true
-
-
-            leftPadding: 76
-            rightPadding: 12
-
-            readonly property color onColor:  "#2979FF"   // น้ำเงินเด่น
+            readonly property color onColor:  "#2979FF"
             readonly property color offTrack: "#404040"
             readonly property color offKnob:  "#BDBDBD"
 
@@ -275,14 +256,92 @@ Item {
             indicator: Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                width: 60; height: 32; radius: height/2
+                width: 60
+                height: 32
+                radius: height/2
+                color: hotspot.checked ? hotspot.onColor : hotspot.offTrack
+                border.color: hotspot.checked ? hotspot.onColor : "#606060"
+                antialiasing: true
+
+                Rectangle {
+                    width: 28
+                    height: 28
+                    radius: height/2
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: hotspot.checked ? parent.width - width - 2 : 2
+                    color: "#FFFFFF"
+                    border.color: hotspot.checked ? "#FFFFFF" : hotspot.offKnob
+                    antialiasing: true
+                    Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.InOutQuad } }
+                    layer.enabled: true
+                    layer.samples: 8
+                }
+            }
+
+            contentItem: Text {
+                text: hotspot.text
+                color: hotspot.checked ? hotspot.onColor : "#E0E0E0"
+                font.pointSize: 20
+                font.family: uiFamily
+                verticalAlignment: Text.AlignVCenter
+            }
+
+            onClicked: {
+                if (!appWindow)
+                    return
+
+                var wantOn = checked
+
+                appWindow.setHotspotState(wantOn)
+
+                qmlCommand(wantOn
+                           ? "{\"menuID\":\"onHotspot\"}"
+                           : "{\"menuID\":\"offHotspot\"}")
+
+                console.log("request hotspot =", wantOn)
+                console.log("slot onHotspotStateChanged =", on)
+                console.log("onHotspot/onhotspot:::", curHotspotOn)
+                console.log("request hotspot =", wantOn)
+            }
+        }
+
+        // ---------- WI-FI (น้ำเงิน) ----------
+        Switch {
+            id: swch
+            text: qsTr("Wi-Fi")
+            checked: false
+            font.family: uiFamily
+            Layout.preferredWidth: 144
+            Layout.preferredHeight: 50
+            hoverEnabled: true
+            leftPadding: 76
+            rightPadding: 12
+
+            readonly property color onColor:  "#2979FF"
+            readonly property color offTrack: "#404040"
+            readonly property color offKnob:  "#BDBDBD"
+
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+                cursorShape: Qt.PointingHandCursor
+            }
+
+            indicator: Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                width: 60
+                height: 32
+                radius: height/2
                 color: swch.checked ? swch.onColor : swch.offTrack
                 border.color: swch.checked ? swch.onColor : "#606060"
                 antialiasing: true
 
                 Rectangle {
-                    id: knob2
-                    width: 28; height: 28; radius: height/2
+                    width: 28
+                    height: 28
+                    radius: height/2
                     anchors.verticalCenter: parent.verticalCenter
                     x: swch.checked ? parent.width - width - 2 : 2
                     color: "#FFFFFF"
@@ -298,22 +357,26 @@ Item {
                 text: swch.text
                 color: swch.checked ? swch.onColor : "#E0E0E0"
                 font.pointSize: 20
-                // font.family: "Times New Roman"
                 font.family: uiFamily
                 verticalAlignment: Text.AlignVCenter
             }
 
             onClicked: {
-                console.log("{OnClick::", wifiOn)
-                if (wifiOn){
-                    qmlCommand('{\"menuID\":\"offwifi\"}')
-                    console.log("{\"menuID\":\"offwifi\"}", wifiOn)
-                } else {
-                    qmlCommand('{\"menuID\":\"onwifi\"}')
-                    console.log("{\"menuID\":\"onwifi\"}", wifiOn)
-                }
-                curHotspotOn = false
-                wifiOn = !wifiOn
+                if (!appWindow)
+                    return
+
+                var wantOn = checked
+
+                appWindow.setWifiState(wantOn)
+
+                qmlCommand(wantOn
+                           ? "{\"menuID\":\"onwifi\"}"
+                           : "{\"menuID\":\"offwifi\"}")
+
+                console.log("request hotspot =", wantOn)
+                console.log("slot onHotspotStateChanged =", on)
+                console.log("onHotspot/onhotspot:::", curHotspotOn)
+                console.log("request wifi =", wantOn)
             }
         }
     }

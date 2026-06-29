@@ -52,6 +52,11 @@
 
 QT_USE_NAMESPACE
 
+bool ChatServer::isSocketReady(QWebSocket *socket) const
+{
+    return (socket != Q_NULLPTR) && (socket->state() == QAbstractSocket::ConnectedState);
+}
+
 ChatServer::ChatServer(quint16 port, QObject *parent) :
     QObject(parent),
     m_pWebSocketServer(Q_NULLPTR),
@@ -101,31 +106,36 @@ void ChatServer::onNewConnection()
 //var obj = JSON.parse('{"menuID":"connState", "nodeID":2, "connStatus":"Disconnected", "connDuration":"0", "trxStatus":"--"}');
 
 void ChatServer::sendMessage(QString message, QWebSocket *pSender) {
-    // qDebug() << "sendMessage:" << message << " by pSender" << pSender;
-    //    pSender->sendTextMessage(message);
-    if (pSender->state()) {
-        // qDebug() << "sendMessage TRUE";
+    // ส่งแบบปลอดภัย: ต้องเช็คทั้ง pointer และสถานะ socket ก่อนทุกครั้ง
+    if (isSocketReady(pSender)) {
         pSender->sendTextMessage(message);
     }
 }
 
 void ChatServer::sendMessageToWifi(QString message) {
-    if (WiFiManagerSocketClients->state()) {
+    if (isSocketReady(WiFiManagerSocketClients)) {
         WiFiManagerSocketClients->sendTextMessage(message);
+    }
+    else {
+        qWarning() << "WiFiManager socket is not ready, skip message:" << message;
     }
 }
 
 void ChatServer::sendMessageToHotspot(QString message) {
-    if (HotspotManagerSocketClients->state()) {
+    if (isSocketReady(HotspotManagerSocketClients)) {
         HotspotManagerSocketClients->sendTextMessage(message);
+    }
+    else {
+        qWarning() << "HotspotManager socket is not ready, skip message:" << message;
     }
 }
 
 void ChatServer::broadcastMessage(QString message){
     Q_FOREACH (QWebSocket *pClient, m_clients)
     {
-        pClient->sendTextMessage(message);
-    }    
+        if (isSocketReady(pClient))
+            pClient->sendTextMessage(message);
+    }
 }
 void ChatServer::sentToserial(QString qmlJson,QString ttyTHSx)
 {
@@ -251,6 +261,10 @@ void ChatServer::commandProcess(QString message,QWebSocket *pSender){
     {
         emit getThruLan(pSender);
     }
+    else if (getCommand.contains("getOid"))
+    {
+        emit getOid(pSender);
+    }
     else if (getCommand.contains("getRole"))
     {
         emit getRole(pSender);
@@ -319,7 +333,7 @@ void ChatServer::commandProcess(QString message,QWebSocket *pSender){
         pSender->sendTextMessage(message);
         // qDebug() << "Wifi getCommand" << message;
     }
-    else if(getCommand == "clearScan" || getCommand == "onWiFi" || getCommand == "offWiFi"){
+    else if(getCommand == "clearScan" || getCommand == "onWiFi" || getCommand == "offWiFi" || getCommand == "onwifi" || getCommand == "offwifi" || getCommand == "onhotspot" || getCommand == "offhotspot"|| getCommand == "onHotspot" || getCommand == "offHotspot"){
         qDebug() << "getCommand" << getCommand;
         emit updateRole(message);
     }
@@ -340,8 +354,21 @@ void ChatServer::commandProcess(QString message,QWebSocket *pSender){
         HotspotManagerSocketClients = pSender;
         emit updateRole(message);
     }
+    else if(getCommand == ("addSNMP")){
+        qDebug() << "::addSNMP " << message;
+        emit updateRole(message);
+    }
+    else if(getCommand == ("updateSNMP")){
+        qDebug() << "::updateSNMP " << message;
+        emit updateRole(message);
+    }
+    else if(getCommand == "removeSNMP"){
+        qDebug() << "::removeSNMP " << message;
+        emit updateRole(message);
+    }
     else {
-        qDebug() << "chat server getCommand" << getCommand;
+        qDebug() << "chat server getCommand" << getCommand
+                 << " getCommand.contains('getOid')" << getCommand.contains("getOid");
     }
 }
 void ChatServer::processMessage(QString message)
